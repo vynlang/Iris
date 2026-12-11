@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Artifact do cac script trong theory/ sinh ra khi chay
+*.obj
+*.exe
+*.ll
+*.pdb
+*.ilk
+
+# Thu muc tam cua cac script (neu ai chay voi cwd sai)
+iris-*/

@@ -1,0 +1,869 @@
+{
+ "host": "LAPTOP-LOB4EM4L",
+ "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+ "os": "Windows-11-10.0.26300-SP0",
+ "clang": "clang version 21.1.6",
+ "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+ "zig": "0.13.0",
+ "n1_iters": 100000,
+ "nk_chain": 1024,
+ "nk_repeat": 64,
+ "runs": 21,
+ "note": "cycles/call = (vong co goi - vong rong) / so loi goi; trung vi tren cac tien trinh",
+ "records": [
+  {
+   "treatment": "T0",
+   "path": "cpp->cpp",
+   "shim": false,
+   "caller_lang": "cpp",
+   "n1_median": 5.00604,
+   "n1_mad": 1.9568100000000008,
+   "nk_median": 5.16107177734375,
+   "nk_mad": 2.2787628173828125,
+   "checksums": [
+    65537
+   ],
+   "step_disasm": "\nD:\\AppData\\Local\\Temp\\vyn-cost-run\\t0.exe:\tfile format coff-x86-64\n"
+  },
+  {
+   "treatment": "T1",
+   "path": "cpp->cpp vcall",
+   "shim": false,
+   "caller_lang": "vcpp",
+   "n1_median": 9.57543,
+   "n1_mad": 9.64106,
+   "nk_median": 8.37054443359375,
+   "nk_mad": 12.423538208007812,
+   "checksums": [
+    6061452059047886849
+   ],
+   "step_disasm": "\nD:\\AppData\\Local\\Temp\\vyn-cost-run\\t1.exe:\tfile format coff-x86-64\n"
+  },
+  {
+   "treatment": "T5",
+   "path": "rust->shim->cpp",
+   "shim": true,
+   "caller_lang": "rust",
+   "n1_median": 6.91383,
+   "n1_mad": 3.09319,
+   "nk_median": 6.849578857421875,
+   "nk_mad": 5.74993896484375,
+   "checksums": [
+    65537
+   ],
+   "step_disasm": "\nD:\\AppData\\Local\\Temp\\vyn-cost-run\\t5.exe:\tfile format coff-x86-64\n"
+  },
+  {
+   "treatment": "T6",
+   "path": "zig->shim->cpp",
+   "shim": true,
+   "caller_lang": "zig",
+   "n1_median": 7.40041,
+   "n1_mad": 5.964510000000001,
+   "nk_median": 7.15496826171875,
+   "nk_mad": 12.432754516601562,
+   "checksums": [
+    65537
+   ],
+   "step_disasm": "\nD:\\AppData\\Local\\Temp\\vyn-cost-run\\t6.exe:\tfile format coff-x86-64\n"
+  },
+  {
+   "treatment": "T7",
+   "path": "rust->c",
+   "shim": false,
+   "caller_lang": "rust",
+   "n1_median": 5.24281,
+   "n1_mad": 5.23514,
+   "nk_median": 4.990997314453125,
+   "nk_mad": 6.071533203125,
+   "checksums": [
+    65537
+   ],
+   "step_disasm": "\nD:\\AppData\\Local\\Temp\\vyn-cost-run\\t7.exe:\tfile format coff-x86-64\n"
+  },
+  {
+   "treatment": "T8",
+   "path": "zig->c",
+   "shim": false,
+   "caller_lang": "zig",
+   "n1_median": 5.18659,
+   "n1_mad": 2.46258,
+   "nk_median": 5.2797393798828125,
+   "nk_mad": 1.971099853515625,
+   "checksums": [
+    65537
+   ],
+   "step_disasm": "\nD:\\AppData\\Local\\Temp\\vyn-cost-run\\t8.exe:\tfile format coff-x86-64\n"
+  }
+ ],
+ "samples": {
+  "T0": [
+   {
+    "empty": 303,
+    "n1_cycles": 1189463,
+    "nk_cycles": 1129189,
+    "checksum": 65537
+   },
+   {
+    "empty": 221,
+    "n1_cycles": 504149,
+    "nk_cycles": 341107,
+    "checksum": 65537
+   },
+   {
+    "empty": 260,
+    "n1_cycles": 525651,
+    "nk_cycles": 340836,
+    "checksum": 65537
+   },
+   {
+    "empty": 1361,
+    "n1_cycles": 3178504,
+    "nk_cycles": 1924272,
+    "checksum": 65537
+   },
+   {
+    "empty": 341,
+    "n1_cycles": 681830,
+    "nk_cycles": 446830,
+    "checksum": 65537
+   },
+   {
+    "empty": 853,
+    "n1_cycles": 1982529,
+    "nk_cycles": 840054,
+    "checksum": 65537
+   },
+   {
+    "empty": 894,
+    "n1_cycles": 1856847,
+    "nk_cycles": 1193887,
+    "checksum": 65537
+   },
+   {
+    "empty": 337,
+    "n1_cycles": 677424,
+    "nk_cycles": 464590,
+    "checksum": 65537
+   },
+   {
+    "empty": 360,
+    "n1_cycles": 797517,
+    "nk_cycles": 637400,
+    "checksum": 65537
+   },
+   {
+    "empty": 248,
+    "n1_cycles": 574559,
+    "nk_cycles": 338236,
+    "checksum": 65537
+   },
+   {
+    "empty": 355,
+    "n1_cycles": 822588,
+    "nk_cycles": 1466366,
+    "checksum": 65537
+   },
+   {
+    "empty": 333,
+    "n1_cycles": 693363,
+    "nk_cycles": 453446,
+    "checksum": 65537
+   },
+   {
+    "empty": 315,
+    "n1_cycles": 533981,
+    "nk_cycles": 340838,
+    "checksum": 65537
+   },
+   {
+    "empty": 327,
+    "n1_cycles": 721332,
+    "nk_cycles": 490177,
+    "checksum": 65537
+   },
+   {
+    "empty": 223,
+    "n1_cycles": 500604,
+    "nk_cycles": 344651,
+    "checksum": 65537
+   },
+   {
+    "empty": 837,
+    "n1_cycles": 1894067,
+    "nk_cycles": 1536202,
+    "checksum": 65537
+   },
+   {
+    "empty": 248,
+    "n1_cycles": 554091,
+    "nk_cycles": 471500,
+    "checksum": 65537
+   },
+   {
+    "empty": 826,
+    "n1_cycles": 1866409,
+    "nk_cycles": 1263165,
+    "checksum": 65537
+   },
+   {
+    "empty": 693,
+    "n1_cycles": 679727,
+    "nk_cycles": 349174,
+    "checksum": 65537
+   },
+   {
+    "empty": 650,
+    "n1_cycles": 1463750,
+    "nk_cycles": 950422,
+    "checksum": 65537
+   },
+   {
+    "empty": 800,
+    "n1_cycles": 1919052,
+    "nk_cycles": 1237803,
+    "checksum": 65537
+   }
+  ],
+  "T1": [
+   {
+    "empty": 791,
+    "n1_cycles": 18973210,
+    "nk_cycles": 2106845,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 300,
+    "n1_cycles": 1248326,
+    "nk_cycles": 1848449,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 233,
+    "n1_cycles": 995102,
+    "nk_cycles": 896419,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 1349,
+    "n1_cycles": 4946410,
+    "nk_cycles": 3288098,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 333,
+    "n1_cycles": 1199827,
+    "nk_cycles": 2662638,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 238,
+    "n1_cycles": 1038962,
+    "nk_cycles": 739629,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 252,
+    "n1_cycles": 1051807,
+    "nk_cycles": 754140,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 878,
+    "n1_cycles": 3137195,
+    "nk_cycles": 548572,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 796,
+    "n1_cycles": 3129559,
+    "nk_cycles": 1916614,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 768,
+    "n1_cycles": 2820775,
+    "nk_cycles": 1875510,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 350,
+    "n1_cycles": 1140737,
+    "nk_cycles": 847069,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 240,
+    "n1_cycles": 1268814,
+    "nk_cycles": 2238332,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 899,
+    "n1_cycles": 2173089,
+    "nk_cycles": 863700,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 406,
+    "n1_cycles": 1389836,
+    "nk_cycles": 806085,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 256,
+    "n1_cycles": 957543,
+    "nk_cycles": 744587,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 912,
+    "n1_cycles": 3457668,
+    "nk_cycles": 2293925,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 734,
+    "n1_cycles": 2939746,
+    "nk_cycles": 2023685,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 233,
+    "n1_cycles": 979886,
+    "nk_cycles": 696686,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 642,
+    "n1_cycles": 2830098,
+    "nk_cycles": 1856550,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 813,
+    "n1_cycles": 3019639,
+    "nk_cycles": 2009593,
+    "checksum": 6061452059047886849
+   },
+   {
+    "empty": 650,
+    "n1_cycles": 2982285,
+    "nk_cycles": 1132507,
+    "checksum": 6061452059047886849
+   }
+  ],
+  "T5": [
+   {
+    "empty": 635,
+    "n1_cycles": 8943729,
+    "nk_cycles": 1234935,
+    "checksum": 65537
+   },
+   {
+    "empty": 317,
+    "n1_cycles": 999683,
+    "nk_cycles": 1193621,
+    "checksum": 65537
+   },
+   {
+    "empty": 224,
+    "n1_cycles": 719165,
+    "nk_cycles": 451750,
+    "checksum": 65537
+   },
+   {
+    "empty": 242,
+    "n1_cycles": 722865,
+    "nk_cycles": 485399,
+    "checksum": 65537
+   },
+   {
+    "empty": 247,
+    "n1_cycles": 833571,
+    "nk_cycles": 532403,
+    "checksum": 65537
+   },
+   {
+    "empty": 319,
+    "n1_cycles": 900140,
+    "nk_cycles": 644530,
+    "checksum": 65537
+   },
+   {
+    "empty": 833,
+    "n1_cycles": 2675055,
+    "nk_cycles": 1813739,
+    "checksum": 65537
+   },
+   {
+    "empty": 254,
+    "n1_cycles": 858085,
+    "nk_cycles": 606582,
+    "checksum": 65537
+   },
+   {
+    "empty": 247,
+    "n1_cycles": 799065,
+    "nk_cycles": 513909,
+    "checksum": 65537
+   },
+   {
+    "empty": 350,
+    "n1_cycles": 1927924,
+    "nk_cycles": 1598014,
+    "checksum": 65537
+   },
+   {
+    "empty": 301,
+    "n1_cycles": 1035050,
+    "nk_cycles": 1122804,
+    "checksum": 65537
+   },
+   {
+    "empty": 747,
+    "n1_cycles": 2544491,
+    "nk_cycles": 1656013,
+    "checksum": 65537
+   },
+   {
+    "empty": 802,
+    "n1_cycles": 2736328,
+    "nk_cycles": 1812419,
+    "checksum": 65537
+   },
+   {
+    "empty": 473,
+    "n1_cycles": 1315308,
+    "nk_cycles": 858107,
+    "checksum": 65537
+   },
+   {
+    "empty": 886,
+    "n1_cycles": 2637996,
+    "nk_cycles": 1795235,
+    "checksum": 65537
+   },
+   {
+    "empty": 331,
+    "n1_cycles": 1027873,
+    "nk_cycles": 509970,
+    "checksum": 65537
+   },
+   {
+    "empty": 240,
+    "n1_cycles": 718554,
+    "nk_cycles": 474827,
+    "checksum": 65537
+   },
+   {
+    "empty": 640,
+    "n1_cycles": 2622820,
+    "nk_cycles": 1386885,
+    "checksum": 65537
+   },
+   {
+    "empty": 223,
+    "n1_cycles": 691383,
+    "nk_cycles": 448894,
+    "checksum": 65537
+   },
+   {
+    "empty": 226,
+    "n1_cycles": 705565,
+    "nk_cycles": 619050,
+    "checksum": 65537
+   },
+   {
+    "empty": 321,
+    "n1_cycles": 1505869,
+    "nk_cycles": 1366847,
+    "checksum": 65537
+   }
+  ],
+  "T6": [
+   {
+    "empty": 197,
+    "n1_cycles": 1990315,
+    "nk_cycles": 15438078,
+    "checksum": 65537
+   },
+   {
+    "empty": 93,
+    "n1_cycles": 934396,
+    "nk_cycles": 1459892,
+    "checksum": 65537
+   },
+   {
+    "empty": 455,
+    "n1_cycles": 4226491,
+    "nk_cycles": 2815323,
+    "checksum": 65537
+   },
+   {
+    "empty": 120,
+    "n1_cycles": 3538778,
+    "nk_cycles": 2673755,
+    "checksum": 65537
+   },
+   {
+    "empty": 79,
+    "n1_cycles": 741112,
+    "nk_cycles": 524474,
+    "checksum": 65537
+   },
+   {
+    "empty": 301,
+    "n1_cycles": 2502593,
+    "nk_cycles": 1600755,
+    "checksum": 65537
+   },
+   {
+    "empty": 256,
+    "n1_cycles": 3099044,
+    "nk_cycles": 1718288,
+    "checksum": 65537
+   },
+   {
+    "empty": 250,
+    "n1_cycles": 1375651,
+    "nk_cycles": 483974,
+    "checksum": 65537
+   },
+   {
+    "empty": 390,
+    "n1_cycles": 4366108,
+    "nk_cycles": 2901638,
+    "checksum": 65537
+   },
+   {
+    "empty": 106,
+    "n1_cycles": 961165,
+    "nk_cycles": 645099,
+    "checksum": 65537
+   },
+   {
+    "empty": 248,
+    "n1_cycles": 2683395,
+    "nk_cycles": 1786393,
+    "checksum": 65537
+   },
+   {
+    "empty": 260,
+    "n1_cycles": 2559708,
+    "nk_cycles": 1643892,
+    "checksum": 65537
+   },
+   {
+    "empty": 136,
+    "n1_cycles": 957420,
+    "nk_cycles": 468908,
+    "checksum": 65537
+   },
+   {
+    "empty": 244,
+    "n1_cycles": 2553009,
+    "nk_cycles": 1832130,
+    "checksum": 65537
+   },
+   {
+    "empty": 390,
+    "n1_cycles": 2513525,
+    "nk_cycles": 640332,
+    "checksum": 65537
+   },
+   {
+    "empty": 71,
+    "n1_cycles": 740041,
+    "nk_cycles": 490203,
+    "checksum": 65537
+   },
+   {
+    "empty": 241,
+    "n1_cycles": 2575088,
+    "nk_cycles": 1671641,
+    "checksum": 65537
+   },
+   {
+    "empty": 73,
+    "n1_cycles": 941507,
+    "nk_cycles": 601957,
+    "checksum": 65537
+   },
+   {
+    "empty": 256,
+    "n1_cycles": 2506396,
+    "nk_cycles": 1386730,
+    "checksum": 65537
+   },
+   {
+    "empty": 220,
+    "n1_cycles": 2199313,
+    "nk_cycles": 1371035,
+    "checksum": 65537
+   },
+   {
+    "empty": 205,
+    "n1_cycles": 2000973,
+    "nk_cycles": 1256690,
+    "checksum": 65537
+   }
+  ],
+  "T7": [
+   {
+    "empty": 796,
+    "n1_cycles": 3494526,
+    "nk_cycles": 1352162,
+    "checksum": 65537
+   },
+   {
+    "empty": 682,
+    "n1_cycles": 1535278,
+    "nk_cycles": 1147474,
+    "checksum": 65537
+   },
+   {
+    "empty": 244,
+    "n1_cycles": 524281,
+    "nk_cycles": 358711,
+    "checksum": 65537
+   },
+   {
+    "empty": 455,
+    "n1_cycles": 820007,
+    "nk_cycles": 457770,
+    "checksum": 65537
+   },
+   {
+    "empty": 237,
+    "n1_cycles": 538914,
+    "nk_cycles": 346614,
+    "checksum": 65537
+   },
+   {
+    "empty": 834,
+    "n1_cycles": 2073475,
+    "nk_cycles": 1250567,
+    "checksum": 65537
+   },
+   {
+    "empty": 800,
+    "n1_cycles": 1935075,
+    "nk_cycles": 1206887,
+    "checksum": 65537
+   },
+   {
+    "empty": 301,
+    "n1_cycles": 734890,
+    "nk_cycles": 355440,
+    "checksum": 65537
+   },
+   {
+    "empty": 297,
+    "n1_cycles": 687133,
+    "nk_cycles": 435955,
+    "checksum": 65537
+   },
+   {
+    "empty": 296,
+    "n1_cycles": 692441,
+    "nk_cycles": 444750,
+    "checksum": 65537
+   },
+   {
+    "empty": 849,
+    "n1_cycles": 1883100,
+    "nk_cycles": 647729,
+    "checksum": 65537
+   },
+   {
+    "empty": 890,
+    "n1_cycles": 2365760,
+    "nk_cycles": 1193000,
+    "checksum": 65537
+   },
+   {
+    "empty": 736,
+    "n1_cycles": 1858369,
+    "nk_cycles": 995986,
+    "checksum": 65537
+   },
+   {
+    "empty": 335,
+    "n1_cycles": 677095,
+    "nk_cycles": 421596,
+    "checksum": 65537
+   },
+   {
+    "empty": 772,
+    "n1_cycles": 1775629,
+    "nk_cycles": 1178469,
+    "checksum": 65537
+   },
+   {
+    "empty": 816,
+    "n1_cycles": 1914348,
+    "nk_cycles": 1218750,
+    "checksum": 65537
+   },
+   {
+    "empty": 232,
+    "n1_cycles": 541465,
+    "nk_cycles": 356211,
+    "checksum": 65537
+   },
+   {
+    "empty": 784,
+    "n1_cycles": 1906629,
+    "nk_cycles": 1158508,
+    "checksum": 65537
+   },
+   {
+    "empty": 760,
+    "n1_cycles": 1062428,
+    "nk_cycles": 327090,
+    "checksum": 65537
+   },
+   {
+    "empty": 333,
+    "n1_cycles": 778993,
+    "nk_cycles": 807237,
+    "checksum": 65537
+   },
+   {
+    "empty": 339,
+    "n1_cycles": 717773,
+    "nk_cycles": 780565,
+    "checksum": 65537
+   }
+  ],
+  "T8": [
+   {
+    "empty": 250,
+    "n1_cycles": 1811483,
+    "nk_cycles": 1278956,
+    "checksum": 65537
+   },
+   {
+    "empty": 276,
+    "n1_cycles": 2061589,
+    "nk_cycles": 1366079,
+    "checksum": 65537
+   },
+   {
+    "empty": 83,
+    "n1_cycles": 534678,
+    "nk_cycles": 358258,
+    "checksum": 65537
+   },
+   {
+    "empty": 105,
+    "n1_cycles": 956106,
+    "nk_cycles": 1188391,
+    "checksum": 65537
+   },
+   {
+    "empty": 248,
+    "n1_cycles": 1930037,
+    "nk_cycles": 1218579,
+    "checksum": 65537
+   },
+   {
+    "empty": 114,
+    "n1_cycles": 780936,
+    "nk_cycles": 981587,
+    "checksum": 65537
+   },
+   {
+    "empty": 73,
+    "n1_cycles": 614163,
+    "nk_cycles": 452343,
+    "checksum": 65537
+   },
+   {
+    "empty": 110,
+    "n1_cycles": 742609,
+    "nk_cycles": 478024,
+    "checksum": 65537
+   },
+   {
+    "empty": 244,
+    "n1_cycles": 742539,
+    "nk_cycles": 422705,
+    "checksum": 65537
+   },
+   {
+    "empty": 103,
+    "n1_cycles": 702752,
+    "nk_cycles": 481455,
+    "checksum": 65537
+   },
+   {
+    "empty": 271,
+    "n1_cycles": 1609646,
+    "nk_cycles": 352277,
+    "checksum": 65537
+   },
+   {
+    "empty": 268,
+    "n1_cycles": 596593,
+    "nk_cycles": 407138,
+    "checksum": 65537
+   },
+   {
+    "empty": 122,
+    "n1_cycles": 715920,
+    "nk_cycles": 449934,
+    "checksum": 65537
+   },
+   {
+    "empty": 251,
+    "n1_cycles": 1702034,
+    "nk_cycles": 1155712,
+    "checksum": 65537
+   },
+   {
+    "empty": 244,
+    "n1_cycles": 1906261,
+    "nk_cycles": 553702,
+    "checksum": 65537
+   },
+   {
+    "empty": 95,
+    "n1_cycles": 694957,
+    "nk_cycles": 471611,
+    "checksum": 65537
+   },
+   {
+    "empty": 232,
+    "n1_cycles": 1507953,
+    "nk_cycles": 1037510,
+    "checksum": 65537
+   },
+   {
+    "empty": 71,
+    "n1_cycles": 518659,
+    "nk_cycles": 346013,
+    "checksum": 65537
+   },
+   {
+    "empty": 227,
+    "n1_cycles": 1488506,
+    "nk_cycles": 1044690,
+    "checksum": 65537
+   },
+   {
+    "empty": 195,
+    "n1_cycles": 740448,
+    "nk_cycles": 411901,
+    "checksum": 65537
+   },
+   {
+    "empty": 201,
+    "n1_cycles": 1839460,
+    "nk_cycles": 965187,
+    "checksum": 65537
+   }
+  ]
+ }
+}

@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Iris self-check: chay lai moi khang dinh trong docs/ tren may CUA BAN.
+
+    python verify.py            # day du
+    python verify.py --fast     # bo qua stl_parity (cham)
+
+Nguyen tac: khong tin so trong tai lieu. Moi khang dinh phai co mot check tai
+sinh duoc tu toolchain cua chinh may dang chay, va ket qua duoc dong dau bang
+fingerprint toolchain vao verify.json. Tai lieu lech thuc te => check do fail
+(doc_table), khong phai "Iris noi the".
+
+Ma thoat: 0 = moi khang dinh dat; 1 = co khang dinh sai; 2 = thieu toolchain.
+"""
+from __future__ import annotations
+
+import json
+import platform
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+THEORY = ROOT / "theory"
+sys.path.insert(0, str(THEORY))
+
+PY = sys.executable
+
+
+def run(script: str, timeout: int = 600):
+    t0 = time.time()
+    r = subprocess.run([PY, str(THEORY / script)], capture_output=True, text=True,
+                       timeout=timeout, cwd=str(ROOT))
+    return r.returncode, (r.stdout or "") + (r.stderr or ""), round(time.time() - t0, 1)
+
+
+def fingerprint() -> dict:
+    def ver(cmd):
+        try:
+            r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60)
+            out = (r.stdout or "") + (r.stderr or "")
+            lines = [l for l in out.strip().splitlines() if l.strip()]
+            return lines[0].strip() if lines else "?"
+        except Exception:
+            return "?"
+
+    from abi_sweep import CLANG
+    from abi_crosslink import find_vcvars, find_cl_on_path
+    cl = ver('cl 2>&1')
+    if not find_cl_on_path():
+        vc = find_vcvars("x64")
+        cl = ver('cmd /c "\\"{0}\\" >nul 2>&1 && cl 2>&1"'.format(vc)) if vc else "?"
+    return {
+        "when": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "machine": platform.node(),
+        "os": platform.platform(),
+        "python": platform.python_version(),
+        "clang": ver('"{0}" --version'.format(CLANG)),
+        "cl": cl,
+        "cpu": platform.processor(),
+    }
+
+
+# ---------------------------------------------------------------- doc vs reality
+
+DOC = ROOT / "docs" / "HANDOFF-G2-G4.md"
+MARKUP = re.compile(r"\*\*")
+
+
+def from_reg(value: str) -> str:
+    """'reg i32 x2' -> 'i32 x2'; 'reg ptr x1' -> 'ptr'."""
+    if value.startswith("reg "):
+        body = value[4:]
+        head, _, cnt = body.rpartition(" x")
+        if not head:
+            head, cnt = body, "1"
+        return head if cnt == "1" else "%s x%s" % (head, cnt)
+    return value
+
+
+def expected_cells(row: dict) -> tuple:
+    return (from_reg(row["x64_param"]), row["x64_ret"],
+            from_reg(row["x86_param"]), row["x86_ret"])
+
+
+def strip_all(cell: str) -> str:
+    return MARKUP.sub("", cell).replace(chr(96), "")
+
+
+def norm(cell: str) -> str:
+    return strip_all(cell).replace(" ", "").replace("×", "x").strip()
+
+
+def parse_doc_table() -> dict:
+    rows = {}
+    for line in DOC.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("| " + chr(96)):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 5:
+            continue
+        name = strip_all(cells[0]).split("{")[0].strip()
+        rows[name] = tuple(norm(c) for c in cells[1:])
+    return rows
+
+
+def check_doc_table() -> tuple:
+    from abi_sweep import golden
+    gold = {r["name"]: tuple(norm(c) for c in expected_cells(r)) for r in golden()}
+    doc = parse_doc_table()
+    bad = []
+    for name, want in gold.items():
+        if name not in doc:
+            bad.append("%s: thieu trong tai lieu" % name)
+            continue
+        for i, (a, b) in enumerate(zip(doc[name], want), start=1):
+            if a != b:
+                bad.append("%s cot %d: tai lieu '%s' != do lai '%s'" % (name, i, a, b))
+    for name in doc:
+        if name not in gold:
+            bad.append("%s: co trong tai lieu, khong con trong bang do" % name)
+    return (not bad), ("%d hinh dang, khop" % len(gold) if not bad else "; ".join(bad[:6]))
+
+
+# ---------------------------------------------------------------- checks
+
+def check_crosslink() -> tuple:
+    from abi_crosslink import check
+    res = check()
+    bad = [(t, v) for t, v in res.items() if not v["ok"]]
+    if bad:
+        return False, "; ".join("%s: %s" % (t, v.get("why") or ",".join(v["bad"])) for t, v in bad)
+    return True, ", ".join("%s %d hinh dang 2 chieu" % (t, v["shapes"]) for t, v in res.items())
+
+
+def check_script(script: str, want: str) -> tuple:
+    code, out, secs = run(script)
+    tail = [l for l in out.strip().splitlines() if l.strip()][-1:]
+    ok = code == 0 and want in out
+    return ok, ("%s (%.1fs, exit %d)" % (tail[0].strip() if tail else "?", secs, code))
+
+
+def check_vyn_status() -> tuple:
+    code, out, secs = run("abi_fixtures.py", timeout=300)
+    m = re.search(r"(\d+)/(\d+) dong dat", out)
+    if not m:
+        return True, "khong chay duoc Vyn — bo qua (trang thai, khong phai khang dinh)"
+    return True, "Vyn dat %s/%s (G1+G2+G4 chua dong)" % (m.group(1), m.group(2))
+
+
+def check_lifetime_status() -> tuple:
+    code, out, secs = run("vyn_lifetime_probe.py", timeout=300)
+    if code == 2:
+        return True, "khong co vyn-stage0 — bo qua (trang thai, khong phai khang dinh)"
+    gaps = len(re.findall(r"^GAP ", out, re.M))
+    if re.search(r"^CAN SUA TAI LIEU", out, re.M):
+        chg = re.search(r"CAN SUA TAI LIEU: (.+?) da doi", out)
+        return True, "lo hong da doi (%s) — cap nhat NONTRIVIAL-ELEM-ABI.md" % (
+            chg.group(1) if chg else "?")
+    total = gaps + len(re.findall(r"^(?:OK|CHG) ", out, re.M))
+    return True, "con %d/%d lo hong vong doi phan tu (khop tai lieu)" % (gaps, total or 5)
+
+
+CLAIMS = [
+    ("toolchain", "clang++ va cl.exe chay duoc", None),
+    ("golden", "bang vang 17 hinh dang do lai duoc", "sweep"),
+    ("doc_table", "bang trong HANDOFF §2 khop so do lai", "doc"),
+    ("crosslink", "clang khop ABI MSVC that, 2 chieu, 2 target", "xlink"),
+    ("probes", "IR tu phat link duoc voi C++ that (5 probe)", "probes"),
+    ("stl_parity", "parity bo cuc STL khop tren MSVC (54 so)", "stl"),
+    ("ownership", "hop dong so huu Box/Rc/Arc khop ABI MSVC (47 kiem tra)", "own"),
+    ("string_family", "basic_string<C> khop MSVC cho C=1,2,4 (92 kiem tra)", "sf"),
+    ("elem_life", "vong doi phan tu vector<T> khop C++ (50 kiem tra)", "life"),
+]
+
+
+def main() -> int:
+    fast = "--fast" in sys.argv
+    print("Iris verify — %s" % ROOT)
+    fp = fingerprint()
+    for k in ("os", "python", "clang", "cl"):
+        print("  %-8s %s" % (k, fp[k]))
+    print()
+
+    results = []
+    for cid, desc, how in CLAIMS:
+        if how == "stl" and fast:
+            results.append((cid, None, "bo qua (--fast)"))
+            print("  %-11s SKIP  %s" % (cid, desc))
+            continue
+        t0 = time.time()
+        try:
+            if how is None:
+                ok = "?" not in (fp["clang"], fp["cl"])
+                note = fp["clang"][:40]
+            elif how == "sweep":
+                code, out, _ = run("abi_sweep.py", timeout=300)
+                ok = code == 0
+                note = "exit %d" % code
+            elif how == "doc":
+                ok, note = check_doc_table()
+            elif how == "xlink":
+                ok, note = check_crosslink()
+            elif how == "probes":
+                ok, note = check_script("abi_msvc_theory.py", "5/5 probe dat")
+            elif how == "stl":
+                ok, note = check_script("stl_parity.py", "/54")
+            elif how == "own":
+                ok, note = check_script("ownership_parity.py", "47/47")
+            elif how == "sf":
+                ok, note = check_script("string_family.py", "92/92")
+            elif how == "life":
+                ok, note = check_script("vector_nontrivial.py", "50/50")
+            else:
+                ok, note = False, "check khong ton tai"
+        except subprocess.TimeoutExpired:
+            ok, note = False, "qua thoi gian"
+        except Exception as e:                              # noqa: BLE001
+            ok, note = False, "%s: %s" % (type(e).__name__, e)
+        results.append((cid, ok, note))
+        print("  %-11s %-5s %-45s %s" % (cid, "OK" if ok else "FAIL", desc, note))
+
+    ok2, note2 = check_vyn_status()
+    print("  %-11s %-5s %-45s %s" % ("vyn", "INFO", "tien do Vyn (khong chan)", note2))
+
+    ok3, note3 = check_lifetime_status()
+    print("  %-11s %-5s %-45s %s" % ("life", "INFO", "vong doi phan tu cua Vyn (khong chan)", note3))
+
+    failed = [r for r in results if r[1] is False]
+    payload = {"fingerprint": fp,
+               "claims": [{"id": c, "ok": o, "note": n} for c, o, n in results],
+               "vyn": note2,
+               "element_lifetime": note3}
+    (ROOT / "verify.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+                                      encoding="utf-8")
+    print()
+    if failed:
+        print("%d/%d khang dinh SAI: %s" % (len(failed), len(results),
+                                            ", ".join(r[0] for r in failed)))
+        print("Chi tiet: verify.json")
+        return 1
+    print("%d/%d khang dinh dat. Chi tiet: verify.json" % (len(results), len(results)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

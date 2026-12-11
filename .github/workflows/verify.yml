@@ -1,0 +1,52 @@
+# Iris self-check — ĐÃ DỰNG, CHƯA BẬT.
+#
+# Trạng thái: chỉ chạy khi bấm tay (workflow_dispatch). Không có trigger push/pull_request.
+# Lý do: Iris chưa xong. Bật khi và chỉ khi hai điều kiện sau đều đúng:
+#   1. `python verify.py` xanh trên Windows có MSVC + clang (6/6 khẳng định);
+#   2. `python theory/abi_fixtures.py` đạt 30/30 — tức G1/G2/G4 đã đóng, L1 chạy được.
+# Trước điều kiện 2, mỗi lần push sẽ đỏ vì lý do đã biết (Vyn chưa sửa), không có giá trị.
+#
+# Cách bật: thêm vào khối `on:` dòng
+#     push: { branches: [main] }
+# và (tuỳ chọn) đặt nhánh bảo vệ yêu cầu check này.
+
+name: verify
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # windows-latest có sẵn LLVM; nếu không, cài thêm rồi trỏ IRIS_CLANG vào.
+      - name: Toolchain
+        shell: pwsh
+        run: |
+          clang++ --version
+          $vc = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat" |
+                Select-Object -First 1
+          if (-not $vc) { throw "khong thay MSVC" }
+          "vcvars: $($vc.FullName)"
+
+      - name: verify
+        shell: pwsh
+        run: |
+          python verify.py
+          Get-Content verify.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-json
+          path: verify.json
+
+      # Bật kèm điều kiện 2 ở đầu tệp: khi đó tiến độ Vyn cũng là một cổng.
+      # - name: vyn fixtures
+      #   run: python theory/abi_fixtures.py

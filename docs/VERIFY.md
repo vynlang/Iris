@@ -1,0 +1,110 @@
+# Tự kiểm chứng — không cần tin Iris
+
+Tài liệu trong kho này chỉ có giá trị nếu người nhận **tự dựng lại được kết luận trên máy của
+mình**. Trang này là quy trình đó: một lệnh, chín khẳng định, kết quả ghi kèm dấu vân tay
+toolchain.
+
+```
+python verify.py            # đầy đủ, ~1 phút
+python verify.py --fast     # bỏ stl_parity
+```
+
+## 1. Vì sao phải kiểm chứng lại
+
+| Rủi ro | Nếu không kiểm | Kiểm bằng gì |
+|---|---|---|
+| Số liệu sinh từ máy Iris | Tin một bảng không biết nguồn | `golden` + `doc_table` đo lại bằng clang trên máy bạn |
+| Toolchain trôi (clang/cl cập nhật) | Quy tắc trong tài liệu âm thầm sai | `doc_table` so bảng tài liệu với số đo mới; lệch là FAIL |
+| Chỉ có suy luận, không có mã | Không biết bảng đúng với MSVC thật hay chỉ đúng với clang | `crosslink`: link clang ↔ `cl.exe` **hai chiều**, **hai target** |
+
+## 2. Chín khẳng định và cách chúng bị phá
+
+| ID | Khẳng định | Cách kiểm | FAIL nghĩa là |
+|---|---|---|---|
+| `toolchain` | Có `clang++` và `cl.exe` dùng được | in phiên bản | thiếu toolchain, không kiểm được gì |
+| `golden` | Bảng vàng 17 hình dạng dựng lại được | gọi `theory/abi_sweep.py` | clang không chạy hoặc script hỏng |
+| `doc_table` | **Bảng trong `HANDOFF-G2-G4.md` §2 khớp số đo lại** | parse bảng tài liệu, so từng ô | tài liệu lạc hậu **hoặc** toolchain đổi hành vi — cả hai đều phải xem lại trước khi triển khai |
+| `crosslink` | Chữ ký IR của clang = ABI MSVC thật | cùng một TU, callee/caller tráo clang↔`cl`, so hash struct | clang và MSVC bất đồng ⇒ không được dùng bảng vàng |
+| `probes` | IR tự phát (mangle + `sret` + vtable) link được với C++ thật | `theory/abi_msvc_theory.py` | mô hình trong tài liệu sai ở mức cơ bản |
+| `stl_parity` | Bố cục `string`/`vector` trùng bit với MSVC | `theory/stl_parity.py`, 54 con số | đặc tả `STRING-VEC-ABI.md` sai trên máy bạn |
+| `ownership` | `Box`/`Box<T,D>`/`Rc`/`Arc` khớp ABI MSVC (kích thước, deleter word 0, `??_G`, aligned new) | `theory/ownership_parity.py`, 47 kiểm tra | đặc tả `stdlib/OWNERSHIP-ABI.md` sai trên máy bạn |
+| `string_family` | `basic_string<C>` với `C` = 1/2/4 byte: `sizeof`, ngưỡng SSO, chuyển nhượng khối SSO và khối heap | `theory/string_family.py`, 92 kiểm tra | bảng §2.8 của `stdlib/STRING-VEC-ABI.md` sai trên máy bạn |
+| `elem_life` | Vòng đời phần tử của `vector<T>` không trivial: huỷ gọi `~T()` đúng n lần, grow move-construct từng phần tử (không copy), memcpy hỏng chỗ nào (chuỗi dài → double free) và tình cờ đúng chỗ nào (SSO) | `theory/vector_nontrivial.py`, 50 kiểm tra | các số ở §4–§5 của `stdlib/NONTRIVIAL-ELEM-ABI.md` sai trên máy bạn |
+
+Ngoài chín khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
+(`abi_fixtures.py` và `vyn_lifetime_probe.py`). Hai dòng này *không* chặn: chúng đo Vyn hôm nay,
+không phải tuyên bố của tài liệu. Hôm nay dòng `vyn` ghi `0/30` vì G1/G2/G4 chưa đóng, và dòng
+`life` ghi `5/5 lỗ hổng còn` (khớp `stdlib/NONTRIVIAL-ELEM-ABI.md` §2.2).
+
+## 3. Điều `verify.py` **không** chứng minh
+
+Ghi rõ để không ai trích dẫn quá mức:
+
+1. **Không** chứng minh Vyn tuân theo bảng. Bảng là *yêu cầu*; Vyn có đạt hay không do
+   `theory/abi_fixtures.py` trả lời, và hôm nay là 0/30.
+2. **Không** chứng minh chi phí gọi Vyn ↔ C++ thấp hơn Rust/Zig. Phát biểu đó chỉ đo được
+   sau khi L1 chạy (G1+G2+G4 xong). Protocol v0 hiện chỉ có nhánh C++/Rust/Zig.
+3. **Không** chứng minh trên nền khác: mọi thứ ở đây là MSVC x64/x86 (quyết định D2).
+   Itanium/Linux nằm ngoài phạm vi đợt này.
+4. **Không** chứng minh layout bitfield, `#pragma pack`, `alignas` (nợ G10) — bảng chỉ đúng
+   khi Vyn tính `sizeof`/`alignof` khớp MSVC.
+5. **Không** chứng minh tính ổn định lâu dài: `verify.json` ghi phiên bản toolchain, nên khi
+   nó đổi, chạy lại là biết ngay tài liệu còn đúng hay không.
+
+## 4. Nghiệm thu một tuyên bố mới (dành cho đội sau)
+
+Quy tắc của kho: **không có số nào trong `docs/` mà không tái sinh được bằng một lệnh.**
+Khi thêm một khẳng định:
+
+1. Viết khẳng định dưới dạng kiểm được (số cụ thể, hành vi cụ thể) — không viết "nhanh hơn", 
+   viết "T2 ≤ 8 cyc/call trên chuỗi 64 lời gọi".
+2. Thêm script vào `theory/` sinh ra đúng con số/hành vi đó từ toolchain, in kết luận
+   `N/M đạt` và trả mã thoát khác 0 khi sai.
+3. Thêm một dòng vào `CLAIMS` trong `verify.py` và một dòng vào bảng §2 của trang này.
+4. Chỉ merge khi `python verify.py` xanh; `verify.json` là biên bản.
+
+## 5. Chạy trên máy khác
+
+| Biến | Ý nghĩa |
+|---|---|
+| `IRIS_CLANG` | đường dẫn `clang++` (mặc định `D:\Cpp\Clang\bin\clang++.exe`) |
+| `IRIS_VYN` | đường dẫn compiler Vyn cho `abi_fixtures.py`; không có thì check đó bỏ qua |
+| `IRIS_VCVARS_X64` / `IRIS_VCVARS_X86` | ép đường dẫn `vcvars64.bat`/`vcvars32.bat` nếu máy có nhiều bản VS |
+
+`theory/abi_crosslink.py` tự dò `vcvars*.bat` trong `C:\Program Files[ (x86)]` và
+`D:\Program Files[ (x86)]`; nếu `cl` đã sẵn trên PATH (ví dụ runner CI) thì dùng luôn.
+
+Nếu `cl.exe` không có: `crosslink` và `stl_parity` FAIL, các check còn lại vẫn chạy. Đó là
+FAIL thật, không phải lỗi của bạn — thiếu MSVC thì không kết luận được gì về ABI MSVC.
+
+## 6. Điều kiện để coi một kết luận là "đã chứng minh"
+
+1. Có script tái sinh, chạy bằng toolchain của người kiểm.
+2. Có trường hợp âm (một biến thể *phải* fail) để chứng minh phép đo không "luôn xanh":
+   `probes` có `vyn_symbol_control` (symbol kiểu Vyn 0.6 phải undefined); `doc_table` fail
+   khi sửa một ô trong bảng.
+3. Có dấu vân tay toolchain trong biên bản (`verify.json`).
+
+Thiếu một trong ba, kết luận đó chỉ là ghi chú, không phải bằng chứng.
+
+## 7. CI: đã dựng, **chưa bật**
+
+`.github/workflows/verify.yml` tồn tại nhưng chỉ có `workflow_dispatch` — không có trigger
+`push`/`pull_request`, nên nó chỉ chạy khi bấm tay. Đây là lựa chọn có chủ ý: Iris chưa xong.
+
+Bật khi và chỉ khi **cả hai** điều kiện đúng:
+
+1. `python verify.py` xanh 9/9 trên Windows có MSVC + clang;
+2. `python theory/abi_fixtures.py` đạt **30/30** — tức G1/G2/G4 đã đóng và L1 chạy được.
+
+Trước điều kiện 2, mỗi push sẽ đỏ vì lý do đã biết (Vyn chưa sửa) — CI đỏ thường xuyên sẽ
+dạy người đọc bỏ qua màu đỏ, tệ hơn không có CI.
+
+Cách bật: thêm vào khối `on:` của workflow
+
+```yaml
+  push: { branches: [main] }
+```
+
+rồi (tuỳ chọn) đặt nhánh bảo vệ yêu cầu check `verify / windows`. Bước `vyn fixtures` đã có
+sẵn, đang comment ở cuối tệp — bỏ comment cùng lúc với việc bật trigger.

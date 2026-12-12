@@ -49,9 +49,16 @@ def fingerprint() -> dict:
     from abi_sweep import CLANG
     from abi_crosslink import find_vcvars, find_cl_on_path
     cl = ver('cl 2>&1')
-    if not find_cl_on_path():
+    if "Microsoft" not in cl:
         vc = find_vcvars("x64")
         cl = ver('cmd /c "\\"{0}\\" >nul 2>&1 && cl 2>&1"'.format(vc)) if vc else "?"
+    if "Microsoft" not in cl:
+        # cl.exe co the khong nam trong PATH du vcvars da chay: xem them trong Program Files.
+        hits = [p for p in (Path(r"C:\Program Files\Microsoft Visual Studio").glob("*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/cl.exe"),
+                            Path(r"C:\Program Files (x86)\Microsoft Visual Studio").glob("*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/cl.exe"))]
+        if hits:
+            v = ver('"{0}" 2>&1'.format(sorted(hits)[-1]))
+            cl = v if "Microsoft" in v else cl
     return {
         "when": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "machine": platform.node(),

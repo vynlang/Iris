@@ -41,8 +41,9 @@ jobs:
                 Select-Object -First 1
           if (-not $vc) { throw "khong thay MSVC" }
           "vcvars: $($vc.FullName)"
-          cmd /c "`"$($vc.FullName)`" >nul 2>&1 && cl 2>&1 | Select-Object -First 2"
-          if (Test-Path "verify.py") { Select-String -Path verify.py -Pattern "vcvars" | Select-Object -First 3 }
+          # cl.exe chi co sau vcvars64.bat, va bien moi truong khong song qua cac buoc.
+          # Goi batch o day chi de chung minh no chay duoc; verify.py tu goi lai.
+          cmd /c "`"$($vc.FullName)`" >nul 2>&1 && cl"
 
       - name: verify
         shell: pwsh

@@ -110,6 +110,12 @@ biết khai báo nào là `noexcept`, và từ chối phần còn lại, hoặc 
 6. **`extern "C"` (D4) miễn nhiễm theo định nghĩa**: C không ném. Rủi ro chỉ nằm ở ABI C++ danh
    nghĩa — tức phần "zero-FFI" mà Iris đang đo.
 
+> **Độ ổn định: thấp–trung bình.** Sáu điểm trên là chính sách **tạm chốt** cho Vyn 0.6, không
+> phải hiến chương. Chúng dựa vào ba giả định có thể đổi: chưa có runtime unwind; borrow check chưa
+> mô hình hoá `catch`; chưa đo tỉ lệ lỗi thật. Khi một trong ba đổi, mở lại
+> [ERROR-MODEL.md](ERROR-MODEL.md) §9 và **làm lại quyết định**, kèm số đo mới — đừng chỉ thêm
+> ngoại lệ.
+
 ## 5. Phải đo tiếp
 
 | Việc | Vì sao | Đo bằng |

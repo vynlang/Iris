@@ -138,10 +138,10 @@ chỉ là cách Vyn *xử lý* lỗi sau khi shim đã chuyển nó thành giá 
 
 | Lớp | Làm gì | Trạng thái |
 |---|---|---|
-| **0. ABI** | shim `catch(...)` ở biên; CFI luôn phát; `noexcept` là ràng buộc front-end | ✅ chốt (`EXCEPTION-POLICY.md`) |
+| **0. ABI** | shim `catch(...)` ở biên; CFI luôn phát; `noexcept` là ràng buộc front-end | 🟡 tạm chốt (`EXCEPTION-POLICY.md`, §9) |
 | **1. Cú pháp** | `try` là toán tử lan truyền; `switch`/`match` trên `expected` | ⚪ đề nghị — **rẻ**, không đụng ABI |
 | **2. Tiện ích** | shim tự sinh từ khai báo C++ (`catch (const std::exception&)` → `Err(what())`; `catch (...)` → `Err(Unknown)`) | ⚪ cần thiết kế API |
-| **3. Full EH** | chỉ mở lại khi **cả ba**: (i) đo được shim chiếm phần lớn chi phí trên workload thật, (ii) thiết kế borrow check xử lý `catch`, (iii) có runtime | ❌ không làm bây giờ |
+| **3. Full EH** | chỉ mở lại khi **cả ba**: (i) đo được shim chiếm phần lớn chi phí trên workload thật, (ii) thiết kế borrow check xử lý `catch`, (iii) có runtime | ❌ không làm bây giờ — **có thể mở lại** (§9) |
 
 **Điều kiện để mở lại lớp 3** phải viết được thành phép đo, không phải cảm giác: ví dụ "trên
 workload X, shim chiếm >30% thời gian biên, và X là workload người dùng thật". Nếu không viết
@@ -166,3 +166,27 @@ workload X, shim chiếm >30% thời gian biên, và X là workload người dù
 - **"Nghĩ khác như `switch case`" là hướng đúng**, và rẻ hơn cả ba: `try` lan truyền + dispatch
   tường minh cho **cùng cú pháp quen** mà **không** kéo theo runtime, bảng unwind, hay lỗ hổng
   borrow.
+
+## 9. Độ ổn định: **tạm chốt, có thể làm lại**
+
+> Quyết định "không unwinding" trong tài liệu này **không phải bất biến**. Nó đúng với dữ liệu
+> hôm nay và được giữ có chủ đích cho Vyn 0.6 — nhưng khi ngôn ngữ phát triển, nó **sẽ được làm
+> lại**, không phải chỉ "nới lỏng" thêm ngoại lệ.
+
+Ba giả định dưới đây là chỗ tựa của quyết định; cả ba đều có thể đổi:
+
+| Giả định hôm nay | Điều gì làm nó sai |
+|---|---|
+| Chưa có runtime unwind, borrow check chưa mô hình hoá `catch` | đội ivyc làm runtime và thiết kế borrow check cho đường unwind |
+| Tỉ lệ lỗi `p` của API Vyn thấp (chưa đo trên workload thật) | đo được `p > p*` (0.1–0.2%) trên workload thật |
+| Thuế lan truyền ~1 ns/tầng là chấp nhận được | tối ưu không xuống được, **và** code size CFI không còn là vấn đề |
+
+Khi **một** trong ba đổi: mở lại lớp 3 (§6), đo lại bằng `SEXP-MODEL.md`, rồi **ghi đè** §6/§8
+kèm commit và ngày. Không được giữ câu "Vyn không có exception" như một sự thật bất biến sau khi
+các giả định đã đổi.
+
+Điều **không** nên đổi, vì không phụ thuộc ba giả định trên:
+
+- lỗi phải có trong chữ ký ở biên Vyn↔Vyn;
+- `extern "C"` không ném;
+- chi phí shim và thuế lan truyền phải được **đếm**, không được giấu.

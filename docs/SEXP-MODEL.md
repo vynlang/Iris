@@ -121,6 +121,9 @@ nghiệm: người viết không đổi, chỉ mô hình đổi.
    chưa phải của ý tưởng. Cổng mở lại: đo `p` (lỗi/lời gọi fallible) trên workload thật; nếu
    `p > p*` **và** tối ưu lan truyền không xuống được dưới ~0.5 ns/tầng, mở lại lớp 3 của
    [ERROR-MODEL.md](ERROR-MODEL.md) §6.
+6. **Độ ổn định của kết luận này: thấp–trung bình.** Đây là kết luận *tạm chốt* cho Vyn 0.6, có
+   thể bị làm lại khi ngôn ngữ phát triển — xem [ERROR-MODEL.md](ERROR-MODEL.md) §9. Số đo trong
+   tài liệu này là **đầu vào** của lần làm lại đó, không phải câu trả lời cuối.
 
 ## 7. Tái lập
 

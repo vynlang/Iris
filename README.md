@@ -36,8 +36,9 @@ vyn tại ảnh chụp trên**, không phải kho này.
 | [docs/stdlib/NONTRIVIAL-ELEM-ABI.md](docs/stdlib/NONTRIVIAL-ELEM-ABI.md) | **Vòng đời phần tử** — vì sao `vector<T>` với `T` không trivial chưa qua biên được, đo bằng `vyn-stage0` chứ không đọc spec: bốn lỗ hổng (không chaining dtor của field, không gọi được `~T()`, copy ctor parse nhưng **không được gọi** = bit-copy, không có move ctor), **bốn giả định cũ đã bị bác bỏ** kèm §1, chỗ memcpy hỏng (double free) và chỗ **tình cờ đúng** (SSO) | 🔴 chặn tới khi G-a/G-b/G-c xong |
 | [docs/stdlib/OWNERSHIP-ABI.md](docs/stdlib/OWNERSHIP-ABI.md) | Đặc tả quyền sở hữu; luật đặt tên: **mượn tên STL chỉ khi bitcast được** (không có `Box`/`Rc`/`Arc` của Rust). `unique_ptr<T>` (1 từ, bit-tương thích `std::unique_ptr`, đo cả hai nền), `unique_ptr<T,D>` (2 từ, **deleter ở word 0**), `rc_ptr<T>` (đếm không nguyên tử, nội bộ, control block một khối; **tên riêng** vì khác bố cục `std::shared_ptr`), `arc_ptr<T>` **chưa chốt** (§3.4 nói vì sao: chưa có thread, và đặc tả không kiểm được thì không viết), `??_G` ở slot 0, cặp `operator new`/`delete`, quá-aligned; bảng 8 kiểu không tương thích | 🟢 đã chốt (O1–O10) |
 | [docs/stdlib/STRING-VEC-ABI.md](docs/stdlib/STRING-VEC-ABI.md) | Đặc tả bố cục & ABI của thư viện chuẩn Vyn: `string`, `string_view`, `span<T>`, `vector<T>` (bỏ tiền tố `std::`), trùng bit với STL của target — đo trên MSVC x86+x64 **và trên Linux thật qua WSL**; hợp đồng cấp phát CRT; **một đặc tả, hai thunk** (S11): ba trong bốn kiểu giống hệt nhau ở MSVC lẫn libstdc++, chỉ `string` cần thunk; đối chứng chi phí với Rust | 🟢 đã chốt (S1–S14) |
-| [docs/VERIFY.md](docs/VERIFY.md) | **Cách tự kiểm chứng mà không cần tin Iris**: 13 khẳng định, lệnh tái sinh từng cái, giới hạn của phép kiểm, quy trình nghiệm thu khẳng định mới | 🟢 chốt |
+| [docs/VERIFY.md](docs/VERIFY.md) | **Cách tự kiểm chứng mà không cần tin Iris**: 14 khẳng định, lệnh tái sinh từng cái, giới hạn của phép kiểm, quy trình nghiệm thu khẳng định mới | 🟢 chốt |
 | [docs/HANDOFF-G2-G4.md](docs/HANDOFF-G2-G4.md) | Đặc tả chuyển giao để đội triển khai đóng **G2** (mangle struct `U<ten>@@`) và **G4** (`byval`/`sret`/phân loại aggregate): gốc `file:dòng`, bảng vàng 17 hình dạng đo bằng clang **và** `cl.exe` (cross-link hai chiều, hai target), quy tắc x64/x86, cạm bẫy, thứ tự commit, tiêu chí nghiệm thu | 🟢 sẵn sàng chuyển |
+| [docs/EXCEPTION-POLICY.md](docs/EXCEPTION-POLICY.md) | **Chính sách exception ở biên**: Vyn không có exception (lý do trong `spec/dropped.md` §2.3), nhưng đo được rằng nó **không** miễn phí — không CFI ⇒ `terminate`, có CFI mà không landing pad ⇒ C++ đi xuyên và **drop glue bị bỏ qua**; Win64 không tắt được `.pdata`; 11/21 bề mặt std là `noexcept`. Chốt: shim `catch(...)` ở biên + CFI luôn phát + không dùng `nounwind` làm hàng rào |
 | [docs/DESIGN-BACKLOG.md](docs/DESIGN-BACKLOG.md) | **Còn phải thiết kế gì**: bảng tồn đọng quyết định chia ba tầng (bit / ngữ nghĩa / chính sách biên), 11 kiểu còn thiếu đặc tả, 11 cơ chế ở biên chưa chốt (exception, RTTI, con trỏ hàm, template, pack, kế thừa ảo, new/delete, TLS…), thứ tự đề nghị — mỗi dòng ghi rõ đo được ngay hay bị chặn, và "không thiết kế bây giờ" |
 | [docs/NEXT-STEPS.md](docs/NEXT-STEPS.md) | **Một trang duy nhất trả lời "làm gì tiếp"**: bốn chuỗi độc lập (V vòng đời giá trị, A ABI, S thư viện chuẩn, M đo chi phí) với thứ tự bắt buộc bên trong từng chuỗi, cái nào chặn cái nào, cổng tự kiểm của từng chuỗi, điều kiện bật CI, và ba việc bắt đầu được **hôm nay** không chờ gì | 🟢 tra cứu, điều phối |
 | [verify.py](verify.py) | Chạy lại **toàn bộ** khẳng định trong `docs/` bằng toolchain của chính máy đang chạy: bảng vàng, đối chiếu bảng tài liệu với số đo mới, cross-link clang↔`cl` hai chiều hai target, probe 5/5, parity STL 54/54, hợp đồng sở hữu 47/47, họ `basic_string<C>` 92/92, vòng đời phần tử 50/50, **và bốn khẳng định Linux** (libstdc++ thật, bảng vàng Itanium, g++↔clang++ mangling, bảng ABI-MAP §2.5); ghi `verify.json` kèm phiên bản toolchain | ✅ 13/13 hôm nay |
@@ -59,7 +60,7 @@ vyn tại ảnh chụp trên**, không phải kho này.
 ## Tự kiểm chứng trong một lệnh
 
 ```
-python verify.py        # 13 khẳng định: 10 MSVC + linux_std, linux_golden, linux_mangle, linux_doc
+python verify.py        # 14 khẳng định: 10 MSVC + 4 Linux + exception
 ```
 
 Không tin bảng trong tài liệu? `doc_table` đọc chính bảng đó rồi **so với số đo lại** bằng
@@ -152,7 +153,7 @@ kiện áp dụng cho **mọi** lần merge:
 2. **Ba tài liệu ABI vẫn là bản nháp** (`ABI-MAP`, `ABI-SYMBOLS`, `ABI-VTABLE`): rà lại trên
    một cây mới hơn (seed 0.6.0 thay vì 0.5.0) trước khi tuyên bố chúng chốt — mọi số liệu
    hiện lấy từ ảnh chụp `dec8e07`.
-3. Trước khi merge bất cứ thay đổi tài liệu nào: `python verify.py` phải xanh **13/13**, và
+3. Trước khi merge bất cứ thay đổi tài liệu nào: `python verify.py` phải xanh **14/14**, và
    nếu đổi số trong bảng §2 của HANDOFF hoặc §2.5 của ABI-MAP thì phải đổi kèm nguồn (nếu
    không `doc_table` / `linux_doc` sẽ đỏ ngay).
 4. Fixture chỉ được thêm vào kho vyn **sau** khi tài liệu tương ứng chốt (ABI-MAP §5).

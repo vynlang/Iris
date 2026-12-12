@@ -290,6 +290,7 @@ CLAIMS = [
     ("linux_golden", "bang vang Itanium 17 hinh dang, ca x64 va x86", "lg"),
     ("linux_mangle", "g++ va clang++ THAT doc cung mot Itanium (G-L1/G-L2)", "lm"),
     ("linux_doc", "bang Linux trong ABI-MAP §2.5 khop so do lai", "ld"),
+    ("exception", "chinh sach exception o bien do duoc (6 kiem tra)", "exc"),
 ]
 
 # Khang dinh doc lap voi MSVC: tren nen khong co cl.exe thi van phai chay.
@@ -342,6 +343,8 @@ def main() -> int:
                 ok, note = check_script("string_family.py", "92/92")
             elif how == "life":
                 ok, note = check_script("vector_nontrivial.py", "50/50")
+            elif how == "exc":
+                ok, note = check_script("exception_boundary.py", "exception: ")
             elif how == "lx":
                 ok, note = check_linux_std()
             elif how == "lg":

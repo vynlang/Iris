@@ -42,7 +42,7 @@ chọn sai muộn.
 
 | Chủ đề | Quyết định phải ra | Vì sao chặn | Đo được ngay? |
 |---|---|---|---|
-| **Exception / unwind** | Vyn **không có** exception (V10, `NONTRIVIAL-ELEM-ABI.md`). Vậy C++ ném xuyên khung Vyn thì sao: (a) cấm — mọi hàm biên `nounwind`, ném là `std::terminate`; (b) shim bắt tất cả ở biên; (c) bảng unwind thật | Đổi **hợp đồng của mọi con trỏ hàm** và của `noexcept` trong kiểu hàm (G8). Chọn (a) rẻ nhất nhưng phải **từ chối rõ** khi C++ bên kia có thể ném | có — đo `clang` sinh gì cho ba lựa chọn |
+| **Exception / unwind** | ~~chưa chốt~~ → **đã chốt trong [EXCEPTION-POLICY.md](EXCEPTION-POLICY.md)**: shim `catch(...)` ở biên + CFI luôn phát; `nounwind` **không** phải hàng rào. Đo: không CFI ⇒ `terminate`; có CFI mà thiếu landing pad ⇒ C++ đi xuyên và **drop glue bị bỏ qua**; Win64 không tắt được `.pdata` | — | đã đo (6 kiểm tra, claim `exception`) |
 | **RTTI / `typeid` / `dynamic_cast`** | D3 của dự án chính: typeinfo tối thiểu (chỉ đủ slot `_ZTI`) hay đủ để `dynamic_cast`; MSVC `-fno-rtti` có tương đương không | Linux: `_ZTI` là slot 1 của `_ZTV`, **bắt buộc** kể cả khi không ai gọi `typeid` (A7) | có — đã đo §4 `ABI-VTABLE.md`; còn thiếu hình dạng `__si_class_type_info` cho cây sâu |
 | **Con trỏ hàm & con trỏ thành viên** | Mã hoá kiểu hàm trong mangling; `__cdecl`/`__stdcall`; con trỏ thành viên (MSVC 8/16 B, Itanium 16 B, có thunk `this`-adjust) | G3 mới phủ `T*`/`T&`; **kiểu hàm** chưa có mã. PMF là chỗ dễ sai nhất và chưa đo | có — `sizeof`/mangling/`clang` IR cho cả hai nền |
 | **Template: mangling + COMDAT/ODR** | G9: hiện chèn **chữ** vào symbol. Cần `I..E` (Itanium) / `??$…@` (MSVC); ai được sinh bản sao, weak/COMDAT, ai định nghĩa `inline` | Symbol sai thì link sai **im lặng** — không có lỗi biên dịch | có — so symbol của ba bản instantiation |
@@ -74,7 +74,7 @@ Cho đến khi M1 xong, phát biểu trung tâm của Iris **chưa được ki�
 
 ## 5. Thứ tự đề nghị
 
-1. **Chính sách exception** — quyết định bằng văn bản, **không cần code**. Rẻ nhất, và sai thì
+1. ~~Chính sách exception~~ **xong** — [EXCEPTION-POLICY.md](EXCEPTION-POLICY.md). Rẻ nhất, và sai thì
    phải sửa mọi hợp đồng con trỏ hàm. Đầu ra: một mục trong `ABI-MAP.md` + bảng "cái gì bị từ
    chối" trong `FOR-DEV-TEAM.md`.
 2. **`optional`/`expected` + `function`/callback** — đo hai nền, đóng hai lỗ ❌, và trả lời dứt

@@ -17,7 +17,7 @@ python verify.py --fast     # bỏ stl_parity
 | Toolchain trôi (clang/cl cập nhật) | Quy tắc trong tài liệu âm thầm sai | `doc_table` so bảng tài liệu với số đo mới; lệch là FAIL |
 | Chỉ có suy luận, không có mã | Không biết bảng đúng với MSVC thật hay chỉ đúng với clang | `crosslink`: link clang ↔ `cl.exe` **hai chiều**, **hai target** |
 
-## 2. Mười ba khẳng định và cách chúng bị phá
+## 2. Mười bốn khẳng định và cách chúng bị phá
 
 | ID | Khẳng định | Cách kiểm | FAIL nghĩa là |
 |---|---|---|---|
@@ -34,8 +34,9 @@ python verify.py --fast     # bỏ stl_parity
 | `linux_golden` | Bảng vàng **Itanium** cho 17 hình dạng, cả `x86_64` **và** `i686-unknown-linux-gnu`; `U3`→`i24`, x86 **luôn** `sret` | `theory/abi_linux.py`, thoát khác 0 khi bảng sai | luật trong `ABI-MAP.md` §2.5 / `HANDOFF-G2-G4.md` §5.7 sai, hoặc clang mất target Linux |
 | `linux_mangle` | `g++` và `clang++` **thật** đọc cùng một Itanium (G-L1), và `std::vector<int>` giữ đúng tên đã ghi (G-L2) | `theory/abi_linux.py` qua `cross_check_compilers()` + `std_names()` | hai hiện thực Itanium bất đồng ⇒ bảng `ABI-SYMBOLS.md` §4A không dùng được |
 | `linux_doc` | **Bảng trong `ABI-MAP.md` §2.5 khớp số đo lại** (17 dòng, 4 cột) | parse bảng tài liệu, so từng ô với `abi_linux.golden()` | tài liệu Linux lạc hậu **hoặc** toolchain đổi hành vi |
+| `exception` | **Chính sách exception ở biên** đo được: không CFI ⇒ `terminate` (Linux); có CFI, không landing pad ⇒ C++ bắt được nhưng **drop glue bị bỏ qua**; có EH ⇒ dtor chạy; **Win64 không tắt được `.pdata`** | `theory/exception_boundary.py`, 6 kiểm tra, cả hai nền | kết luận trong `EXCEPTION-POLICY.md` sai, hoặc nền đổi hành vi unwind |
 
-Ngoài mười ba khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
+Ngoài mười bốn khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
 (`abi_fixtures.py` và `vyn_lifetime_probe.py`). Hai dòng này *không* chặn: chúng đo Vyn hôm nay,
 không phải tuyên bố của tài liệu. Hôm nay dòng `vyn` ghi `0/30` vì G1/G2/G4 chưa đóng, và dòng
 `life` ghi `5/5 lỗ hổng còn` (khớp `stdlib/NONTRIVIAL-ELEM-ABI.md` §2.2).
@@ -120,6 +121,12 @@ Thiếu một trong ba, kết luận đó chỉ là ghi chú, không phải bằ
 |---|---|---|
 | `windows` | 🟢 xanh | `12/13` — `linux_mangle` là `n/a` (runner Windows không có `g++`/WSL); `linux_std` cũng `n/a` cùng lý do |
 | `linux` | 🟢 xanh | `5/13` — `linux_std`, `linux_golden`, `linux_mangle`, `linux_doc` **xanh hết**, cộng `toolchain`; 8 dòng MSVC là `n/a` |
+
+**Sau khi thêm `exception` (14 khẳng định)** — chưa chạy lại CI, nên ghi **kỳ vọng** thay vì
+con số đã đo: `windows` → `13/14` (`linux_mangle` là `n/a`, `exception` **xanh** vì trên MSVC
+target nó đo được "Win64 không tắt được `.pdata`" và "drop glue bị bỏ qua"), `linux` → `6/14`
+(thêm `exception`). Số thật sẽ được ghi đè khi run kế tiếp; đừng trích con số kỳ vọng như bằng
+chứng.
 
 Dòng Linux đáng chú ý: `linux_mangle OK … khop 8 symbol; string [abi:cxx11]=True
 span Lm..615=True` — tức bảng `ABI-SYMBOLS.md` §4A được xác nhận trên **một máy khác**

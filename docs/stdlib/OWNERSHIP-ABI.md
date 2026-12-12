@@ -221,6 +221,11 @@ Vì nó tự biết cách giải phóng: hàm `release` của Vyn đọc control
 
 ### 3.4 `arc_ptr<T>` **chưa chốt** — và vì sao hai kiểu buộc phải khác nhau
 
+> **Đa luồng không thuộc Iris và chưa có thiết kế.** Nó đứng sau Olympia (O0–O5), tức sau khi
+> cơ chế an toàn bộ nhớ chạy thật — xem [OLYMPIA_PLAN.md](https://github.com/vynlang/vyn/blob/main/OLYMPIA_PLAN.md)
+> §6.4: *"chưa có thread, nên đây là may mắn tạm thời, không phải bằng chứng an toàn"*.
+> `arc_ptr` chỉ là **hệ quả** của quyết định đó, không phải một bước riêng.
+
 Vyn 0.7 chưa có `thread`/`spawn`, nên chưa có `arc_ptr` trong hợp đồng. Đây là quyết định có
 lý do, không phải bỏ quên.
 

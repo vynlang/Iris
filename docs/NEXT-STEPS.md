@@ -125,7 +125,8 @@ counter khác nhau (4+4 vs 8+8) là hợp đồng compile-time, và `rc_ptr` →
 tại chỗ được. Nhưng viết `arc_ptr` hôm nay là viết đặc tả **không thể phản chứng** — thứ tự bộ
 nhớ sai chỉ lộ dưới tranh chấp thật, mà Vyn 0.7 chưa có `spawn`. Điều kiện mở (đủ cả ba):
 
-1. Vyn có `spawn`/`thread`, hoặc API chia sẻ object giữa hai luồng thật;
+1. Vyn có `spawn`/`thread`, hoặc API chia sẻ object giữa hai luồng thật — **đa luồng đứng sau
+   Olympia** và chưa có thiết kế ([OLYMPIA_PLAN.md](https://github.com/vynlang/vyn/blob/main/OLYMPIA_PLAN.md) §6.4);
 2. test hai luồng `clone`/`drop` dưới TSan, **kèm biến thể cố ý sai** (đếm thường) mà TSan phải bắt;
 3. bố cục 8+8 + thứ tự bộ nhớ được chốt thành bảng có số đo.
 

@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Kiem chung hop dong so huu: Box/Rc/Arc cua Vyn co bit-tuong thich voi
-unique_ptr/shared_ptr cua MSVC khong, va cai gi phai dung khi khong the.
+"""Kiem chung hop dong so huu: unique_ptr/shared_ptr cua Vyn co bit-tuong thich voi
+std::unique_ptr/std::shared_ptr cua MSVC khong, va cai gi phai dung khi khong the.
+
+Vyn dung lai TEN cua STL (khong muon ten Rust: khong co Box/Rc/Arc). Trung ten
+Khong co nghia trung bo cuc: unique_ptr<T> bitcast duoc (do o day),
+shared_ptr<T> thi khong (O5).
 
 Moi dong in ra la mot con so do duoc tu cl.exe (/MD, x86 + x64), roi duoc doi
 chieu voi ky vong trong KY_VONG. Khong co khang dinh nao trong
@@ -35,8 +39,8 @@ void operator delete(void* p, size_t) noexcept { ++g_del; std::free(p); }
 
 struct C { int v; ~C() { ++g_dtor; } };
 struct B { virtual ~B() { ++g_dtor; } };
-struct Box1 { C* p; };                       // Box<T> cua Vyn: mot tu
-struct BoxDeleter { C* p; void (*del)(C*); };// Box<T, D>: hai tu
+struct Ptr1 { C* p; };                       // unique_ptr<T> cua Vyn: mot tu
+struct PtrDeleter { C* p; void (*del)(C*); };// unique_ptr<T, D>: hai tu
 
 static void my_delete(C* p) { p->~C(); std::free(p); }
 
@@ -45,12 +49,12 @@ int main() {
     std::printf("align_up|%zu\n", alignof(std::unique_ptr<C>));
     std::printf("sizeof_up_del|%zu\n", sizeof(std::unique_ptr<C, void(*)(C*)>));
     std::printf("sizeof_shared|%zu\n", sizeof(std::shared_ptr<C>));
-    std::printf("sizeof_box1|%zu\n", sizeof(Box1));
-    std::printf("sizeof_boxdel|%zu\n", sizeof(BoxDeleter));
+    std::printf("sizeof_ptr1|%zu\n", sizeof(Ptr1));
+    std::printf("sizeof_ptrdel|%zu\n", sizeof(PtrDeleter));
 
-    {   // nhuong quyen: Box1 bitcast -> unique_ptr, reset() phai huy dung 1 lan
+    {   // nhuong quyen: Ptr1 bitcast -> unique_ptr, reset() phai huy dung 1 lan
         g_dtor = 0; g_del = 0;
-        Box1 box{ new C{7} };
+        Ptr1 box{ new C{7} };
         std::unique_ptr<C>& up = reinterpret_cast<std::unique_ptr<C>&>(box);
         std::printf("adopt_value|%d\n", up->v);
         up.reset();
@@ -76,7 +80,7 @@ int main() {
         std::printf("poly_dtor|%ld\n", g_dtor);
     }
 
-    {   // shared_ptr: control block rieng => khong the bitcast Rc cua Vyn
+    {   // shared_ptr: control block rieng => khong the bitcast shared_ptr cua Vyn
         g_new = 0;
         std::shared_ptr<C> s(new C{2});
         std::printf("shared_alloc_split|%ld\n", g_new);
@@ -109,10 +113,10 @@ int main() {
         std::printf("vec_dtor_calls|%d\n", g_dtor > 0 ? 1 : 0);
     }
 
-    {   // Box1 phai dung offset 0 cho con tro
-        Box1 box{ (C*)0x1000 };
-        std::printf("box_ptr_offset|%d\n", (int)offsetof(Box1, p));
-        std::printf("box_ptr_roundtrip|%d\n", box.p == (C*)0x1000 ? 1 : 0);
+    {   // Ptr1 phai dung offset 0 cho con tro
+        Ptr1 box{ (C*)0x1000 };
+        std::printf("ptr1_offset|%d\n", (int)offsetof(Ptr1, p));
+        std::printf("ptr1_roundtrip|%d\n", box.p == (C*)0x1000 ? 1 : 0);
     }
     return 0;
 }
@@ -175,21 +179,21 @@ def ir_facts() -> dict:
 KY_VONG = {
     "x64": {
         "sizeof_up": 8, "align_up": 8, "sizeof_up_del": 16, "sizeof_shared": 16,
-        "sizeof_box1": 8, "sizeof_boxdel": 16,
+        "sizeof_ptr1": 8, "sizeof_ptrdel": 16,
         "adopt_value": 7, "adopt_dtor": 1, "adopt_null_after": 1,
         "updel_word0_is_del": 1, "updel_word1_is_ptr": 1, "updel_dtor": 1,
         "poly_dtor": 1, "move_dtor": 0, "move_alloc": 0, "move_src_null": 1,
         "move_release_dtor": 1, "vec_string": 24, "vec_int": 24,
-        "vec_dtor_calls": 1, "box_ptr_offset": 0, "box_ptr_roundtrip": 1,
+        "vec_dtor_calls": 1, "ptr1_offset": 0, "ptr1_roundtrip": 1,
     },
     "x86": {
         "sizeof_up": 4, "align_up": 4, "sizeof_up_del": 8, "sizeof_shared": 8,
-        "sizeof_box1": 4, "sizeof_boxdel": 8,
+        "sizeof_ptr1": 4, "sizeof_ptrdel": 8,
         "adopt_value": 7, "adopt_dtor": 1, "adopt_null_after": 1,
         "updel_word0_is_del": 1, "updel_word1_is_ptr": 1, "updel_dtor": 1,
         "poly_dtor": 1, "move_dtor": 0, "move_alloc": 0, "move_src_null": 1,
         "move_release_dtor": 1, "vec_string": 12, "vec_int": 12,
-        "vec_dtor_calls": 1, "box_ptr_offset": 0, "box_ptr_roundtrip": 1,
+        "vec_dtor_calls": 1, "ptr1_offset": 0, "ptr1_roundtrip": 1,
     },
 }
 

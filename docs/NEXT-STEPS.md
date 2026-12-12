@@ -130,7 +130,7 @@ Khi in `30/30 dong dat` thì A1+A2 xong. Script thoát mã 1 khi còn dòng đ�
 | **S1** | `vector<T>` với `T` không trivial qua biên được | **V2+V3+V4** xong | [stdlib/NONTRIVIAL-ELEM-ABI.md](stdlib/NONTRIVIAL-ELEM-ABI.md) §6 |
 | **S2** | `Map`/`HashMap`/`Deque` thuần Vyn, **không** hứa interop | **không phụ thuộc gì** | [stdlib/OWNERSHIP-ABI.md](stdlib/OWNERSHIP-ABI.md) §7 |
 
-`string`, `string_view`, `span<T>`, `vector<T>` với `T` **trivial**, `Box`/`Box<T,D>` đã
+`string`, `string_view`, `span<T>`, `vector<T>` với `T` **trivial**, `unique_ptr<T>`/`unique_ptr<T,D>` đã
 chốt xong — không cần làm gì thêm
 ([STRING-VEC-ABI.md](stdlib/STRING-VEC-ABI.md) S1–S14, [OWNERSHIP-ABI.md](stdlib/OWNERSHIP-ABI.md) O1–O10).
 

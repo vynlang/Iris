@@ -16,7 +16,7 @@
 |---|---|---|
 | **V1** | `vector<T>` chỉ qua biên khi `T` **trivial** (copy được bằng `memcpy` **và** không cần huỷ) | hôm nay Vyn không gọi được `~T()`, không gọi copy/move ctor — §2 |
 | **V2** | "Trivial" là tính chất **đo được** trên target, không phải định nghĩa lý thuyết | `std_survey.py` + §4 |
-| **V3** | `T` không trivial ⇒ ở biên dùng `vector<Box<T>>` hoặc handle mờ, **không** `vector<T>` | §6 |
+| **V3** | `T` không trivial ⇒ ở biên dùng `vector<unique_ptr<T>>` hoặc handle mờ, **không** `vector<T>` | §6 |
 | **V4** | Drop glue là việc của **compiler**, không phải của thư viện | thư viện không có cú pháp nào gọi `~T` — §2.2 |
 | **V5** | Hôm nay `T x = y` là **bit-copy** kể cả khi `T` có copy ctor ⇒ mọi struct có dtor mà bị copy là double-free tiềm năng | S0, §2.3 |
 | **V6** | Relocation của `vector<T>` phải là move-construct + huỷ nguồn; `memcpy` chỉ đúng khi `T` trivial | §5.1 |
@@ -303,7 +303,7 @@ lỗi xuất hiện ở chỗ khác hoàn toàn (heap corruption trong một th�
 | Gói | Nội dung | Vì sao phải ở vị trí này |
 |---|---|---|
 | **G-0** | copy ctor khai báo phải **thật sự được gọi** (vá §2.2c → vá S0) | **đang crash**: `Buf b = a;` với copy ctor khai báo → bit-copy → `0xC0000374` (§2.5). Sửa trước hay G-a sẽ **mở rộng** lỗi này ra mọi struct lồng nhau |
-| **G-a** | drop glue đệ quy cho field + mảng (vá §2.2a) | không có nó thì mọi struct lồng nhau rò rỉ, kể cả `Box<Logger>` |
+| **G-a** | drop glue đệ quy cho field + mảng (vá §2.2a) | không có nó thì mọi struct lồng nhau rò rỉ, kể cả `unique_ptr<Logger>` |
 | **G-b** | cú pháp/biểu thức gọi dtor tường minh (vá §2.2b) | cần cho `drop_in_place` của container |
 | **G-c** | move constructor **thật sự được gọi** (vá §2.2d) | cần cho grow/erase của `vector<T>` không trivial |
 

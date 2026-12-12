@@ -245,7 +245,7 @@ ctor bị bypass. Đây là chỗ dễ tạo rò rỉ mới trong khi đang sử
 
 ### 7.7. `ptr_depth`
 `:2759` bỏ qua con trỏ. Đúng cho `T*` không sở hữu; **sai** nếu Vyn có kiểu sở hữu dạng con trỏ
-(`Box<T>`). Khi `Box<T>` xuất hiện, đây là chỗ phải mở — và mở đúng cách là **kiểu**, không phải
+(`unique_ptr<T>`). Khi `unique_ptr<T>` xuất hiện, đây là chỗ phải mở — và mở đúng cách là **kiểu**, không phải
 `ptr_depth`.
 
 ## 8. Fixture bàn giao

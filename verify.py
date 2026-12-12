@@ -283,7 +283,7 @@ CLAIMS = [
     ("crosslink", "clang khop ABI MSVC that, 2 chieu, 2 target", "xlink"),
     ("probes", "IR tu phat link duoc voi C++ that (5 probe)", "probes"),
     ("stl_parity", "parity bo cuc STL khop tren MSVC (54 so)", "stl"),
-    ("ownership", "hop dong so huu Box/Rc/Arc khop ABI MSVC (47 kiem tra)", "own"),
+    ("ownership", "hop dong so huu unique_ptr/shared_ptr khop ABI MSVC (47 kiem tra)", "own"),
     ("string_family", "basic_string<C> khop MSVC cho C=1,2,4 (92 kiem tra)", "sf"),
     ("elem_life", "vong doi phan tu vector<T> khop C++ (50 kiem tra)", "life"),
     ("linux_std", "bo cuc libstdc++ THAT khop mang §2.5/§2.9", "lx"),

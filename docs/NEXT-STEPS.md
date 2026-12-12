@@ -169,7 +169,7 @@ Bảng này trả lời câu "viết gì tiếp", không phải "đặc tả gì
 | `Map`, `HashMap`, `HashSet`, `Deque` | ✅ chốt "**không** interop" (§S2) | **V2** (node) | Thuần Vyn, không hứa ABI; làm song song được |
 | `arc_ptr<T>` | ⚪ A8, có điều kiện | thread + TSan | Không viết trước (NEXT-STEPS §3) |
 | `rt.__vyn_file` | ❌ **chưa có đặc tả** | quyết định | Nằm trong 7 kiểu chạm ABI của Olympia (§2.3) nhưng Iris chưa mô tả |
-| `optional<T>`/`expected<T,E>` **ở biên** | ❌ chưa chốt | quyết định | §7 ghi "không bitcast"; Olympia lại đòi layout khớp C++ (O6) — hai câu này phải gặp nhau |
+| `optional<T>`/`expected<T,E>` **ở biên** | 🟡 đo xong bố cục, chờ fixture | O6 + fixture 30/30 | Hai STL khớp từng byte khi `T`/`E` trivial; bitcast có điều kiện ([EXPECTED-ABI.md](EXPECTED-ABI.md)); non-trivial thì chuyển bằng hàm |
 | `unique_ptr<T[]>`, `weak` của `rc_ptr` | ❌ chưa có đặc tả | quyết định | Cùng bố cục 1 từ nhưng deleter/ngữ nghĩa khác — đừng suy ra từ `unique_ptr<T>` |
 
 Ba dòng `❌` là **lỗ đặc tả**, không phải lỗi triển khai: chúng chưa có số đo nên chưa được phép

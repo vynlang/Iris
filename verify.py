@@ -292,10 +292,11 @@ CLAIMS = [
     ("linux_doc", "bang Linux trong ABI-MAP §2.5 khop so do lai", "ld"),
     ("exception", "chinh sach exception o bien do duoc (6 kiem tra)", "exc"),
     ("sexp", "mo hinh try vs expected do duoc (6 kiem tra)", "sexp"),
+    ("expected", "bo cuc optional/expected do duoc (5 kiem tra)", "exp"),
 ]
 
 # Khang dinh doc lap voi MSVC: tren nen khong co cl.exe thi van phai chay.
-LINUX_CLAIMS = {"lx", "lg", "lm", "ld", "sexp"}
+LINUX_CLAIMS = {"lx", "lg", "lm", "ld", "sexp", "exp"}
 
 
 def main() -> int:
@@ -348,6 +349,8 @@ def main() -> int:
                 ok, note = check_script("exception_boundary.py", "exception: ")
             elif how == "sexp":
                 ok, note = check_script("sexp_compiler.py", "sexp: ")
+            elif how == "exp":
+                ok, note = check_script("expected_layout.py", "expected: ")
             elif how == "lx":
                 ok, note = check_linux_std()
             elif how == "lg":

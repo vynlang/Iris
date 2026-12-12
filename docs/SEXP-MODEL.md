@@ -99,6 +99,13 @@ nghiệm: người viết không đổi, chỉ mô hình đổi.
   ~1.7 ns/lời gọi; đã trừ bằng vòng rỗng, nhưng không trừ được nhiễu.
 - **Không đo code size** (bảng unwind/LSDA) — đó là cái giá thứ hai của EH, và chưa có trong bảng.
 
+## 5.1 Một cập nhật: conversion ở shim có thể biến mất
+
+`EXPECTED-ABI.md` đo được rằng `std::optional<int>` và `std::expected<int,int>` của MSVC STL và
+libstdc++ **khớp nhau từng byte**. Với `T`/`E` trivial, `Sex` có thể **bitcast** thay vì chuyển —
+nghĩa là mô hình `shim` ở §4 mất phần conversion (~2 ns trên chuỗi 3 tầng), nhưng **giữ** thuế
+kiểm tag ở mỗi tầng. Vì vậy bảng §4 là **cận trên** cho chi phí biên, không phải chi phí cuối.
+
 ## 6. Kết luận cho thiết kế
 
 1. **"Không triển khai EH" không miễn phí — nhưng cái giá không phải "+1.7…+2.2 chu kỳ cho shim".**

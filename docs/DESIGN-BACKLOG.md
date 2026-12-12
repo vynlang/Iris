@@ -23,7 +23,7 @@ Ví dụ: nếu chọn "C++ không được ném xuyên khung Vyn" thì mọi h�
 
 | Kiểu | Câu hỏi phải trả lời | Trạng thái | Đo được ngay? | Chặn bởi |
 |---|---|---|---|---|
-| `optional<T>` / `expected<T,E>` ở biên | Có bitcast sang `std::optional`/`std::expected` không, hay chỉ chuyển bằng hàm? Cách mã hoá "rỗng" là của ai? | ❌ chưa chốt | **có** — `sizeof`/offset/`has_value` của cả hai nền | quyết định O6 (Olympia đòi khớp C++, §7 lại ghi "không bitcast") |
+| `optional<T>` / `expected<T,E>` ở biên | Có bitcast sang `std::optional`/`std::expected` không, hay chỉ chuyển bằng hàm? Cách mã hoá "rỗng" là của ai? | 🟡 **đo xong**: hai STL khớp từng byte; đề nghị bitcast **có điều kiện** ([EXPECTED-ABI.md](EXPECTED-ABI.md)) | **có** — `sizeof`/offset/tag của cả hai nền | O6 — nay có số đo thay cho suy đoán |
 | `unique_ptr<T[]>` | Cùng 1 từ nhưng deleter là `delete[]`; có dùng chung bố cục `unique_ptr<T>` không? | ❌ chưa có đặc tả | **có** | — |
 | `weak` của `rc_ptr` | Counter thứ hai nằm đâu, dùng chung khối hay khối riêng? | ❌ chưa có đặc tả | **có** (bố cục), **không** (đua thật — chưa có thread) | A8 cùng lý do |
 | `function<Sig>` / callback | Cặp `{fn, env}` 2 từ có đủ cho C++ gọi không? SBO 64 B (x64) / 40 B (x86) là của MSVC, không chuẩn hoá | ❌ chưa chốt | **có** | chính sách con trỏ hàm (§2) |

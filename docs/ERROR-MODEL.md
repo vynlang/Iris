@@ -127,6 +127,10 @@ So chi phí trên đường **thành công**:
   lỗi mà Vyn quan tâm, **và** không đòi runtime/borrow-soundness. Nếu API nào ném dày hơn ~0.2%,
   đó là tín hiệu thiết kế API, không phải lý do thêm EH.
 
+**Cập nhật:** `EXPECTED-ABI.md` đo được `std::optional`/`std::expected` của MSVC và libstdc++
+khớp nhau từng byte khi `T`/`E` trivial, nên phép chuyển ở shim có thể **bitcast** và về 0. Thuế
+theo tầng thì không: mỗi khung vẫn kiểm tag. Vì vậy bảng trên là **cận trên** của chi phí biên.
+
 Điểm quan trọng: **`try`/`switch` không cần bảng unwind, không cần runtime, không làm sai borrow
 proof** — vì control flow là **tường minh**, compiler thấy hết. Đó chính là "nghĩ khác đi" đúng
 nghĩa: giữ cú pháp quen, bỏ cơ chế ẩn.

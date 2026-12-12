@@ -29,6 +29,26 @@ jobs:
         with:
           python-version: "3.12"
 
+      # `windows-latest` mac dinh co the la MSVC PREVIEW. Vi du 19.52.37025 la ban
+      # preview ma clang+x86 (`msvc_stdlib_force_include.h`) tu choi: "STL1000:
+      # Unexpected STL version 14.52" — cl.exe tu bien dich van duoc, chi probe
+      # cua Iris do. Ghim mot ban on dinh de ket qua khong doi theo ngay runner
+      # duoc cap nhat.
+      - name: Pin MSVC (stable)
+        shell: pwsh
+        run: |
+          $stable = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
+                    -products * -prerelease:$false -latest `
+                    -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+                    -find "VC\Tools\MSVC\**\cl.exe" | Select-Object -First 1
+          if (-not $stable) { throw "khong tim duoc MSVC on dinh" }
+          $path = Split-Path $stable -Parent
+          "MSVC stable: $path"
+          "IRIS_CL_TOOLS=$path" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # 📌 cl.exe on dinh thi phai dung ca include/ va lib/ cua no, khong chi PATH.
+          $root = Split-Path (Split-Path (Split-Path $path -Parent) -Parent) -Parent
+          "IRIS_MSVC_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       # windows-latest có sẵn LLVM; nếu không, cài thêm rồi trỏ IRIS_CLANG vào.
       # `cl.exe` chỉ có sau khi chạy vcvars64.bat, nên phải gọi nó trong CÙNG bước
       # (biến môi trường không sống qua các bước). verify.py tự gọi lại vcvars nếu

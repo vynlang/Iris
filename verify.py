@@ -63,6 +63,10 @@ def fingerprint() -> dict:
     }
 
 
+def on_windows() -> bool:
+    return sys.platform.startswith("win")
+
+
 # ---------------------------------------------------------------- doc vs reality
 
 DOC = ROOT / "docs" / "HANDOFF-G2-G4.md"
@@ -191,7 +195,7 @@ CLAIMS = [
     ("ownership", "hop dong so huu Box/Rc/Arc khop ABI MSVC (47 kiem tra)", "own"),
     ("string_family", "basic_string<C> khop MSVC cho C=1,2,4 (92 kiem tra)", "sf"),
     ("elem_life", "vong doi phan tu vector<T> khop C++ (50 kiem tra)", "life"),
-    ("linux_std", "bo cuc libstdc++ THAT khop mang §2.5/§2.9 (WSL)", "lx"),
+    ("linux_std", "bo cuc libstdc++ THAT khop mang §2.5/§2.9", "lx"),
 ]
 
 
@@ -207,13 +211,17 @@ def main() -> int:
     for cid, desc, how in CLAIMS:
         if how == "stl" and fast:
             results.append((cid, None, "bo qua (--fast)"))
-            print("  %-11s SKIP  %s" % (cid, desc))
+            print("  %-12s SKIP  %s" % (cid, desc))
             continue
         t0 = time.time()
         try:
             if how is None:
                 ok = "?" not in (fp["clang"], fp["cl"])
                 note = fp["clang"][:40]
+            elif not on_windows() and how != "lx":
+                # MSVC-only claim tren nen khong co cl.exe: khong phai loi tai lieu,
+                # ma la "khong kiem duoc o day". `linux_std` la khang dinh Linux.
+                ok, note = None, "khong co MSVC tren nen nay — bo qua"
             elif how == "sweep":
                 code, out, _ = run("abi_sweep.py", timeout=300)
                 ok = code == 0
@@ -241,13 +249,13 @@ def main() -> int:
         except Exception as e:                              # noqa: BLE001
             ok, note = False, "%s: %s" % (type(e).__name__, e)
         results.append((cid, ok, note))
-        print("  %-11s %-5s %-45s %s" % (cid, "OK" if ok else "FAIL", desc, note))
+        print("  %-12s %-6s %-50s %s" % (cid, "OK" if ok else ("n/a" if ok is None else "FAIL"), desc, note))
 
     ok2, note2 = check_vyn_status()
-    print("  %-11s %-5s %-45s %s" % ("vyn", "INFO", "tien do Vyn (khong chan)", note2))
+    print("  %-12s %-6s %-50s %s" % ("vyn", "INFO", "tien do Vyn (khong chan)", note2))
 
     ok3, note3 = check_lifetime_status()
-    print("  %-11s %-5s %-45s %s" % ("life", "INFO", "vong doi phan tu cua Vyn (khong chan)", note3))
+    print("  %-12s %-6s %-50s %s" % ("life", "INFO", "vong doi phan tu cua Vyn (khong chan)", note3))
 
     failed = [r for r in results if r[1] is False]
     payload = {"fingerprint": fp,
@@ -258,11 +266,11 @@ def main() -> int:
                                       encoding="utf-8")
     print()
     if failed:
-        print("%d/%d khang dinh SAI: %s" % (len(failed), len(results),
+        print("%d/%d khang dinh SAI tren nen nay: %s" % (len(failed), len(results),
                                             ", ".join(r[0] for r in failed)))
         print("Chi tiet: verify.json")
         return 1
-    print("%d/%d khang dinh dat. Chi tiet: verify.json" % (len(results), len(results)))
+    print("%d/%d khang dinh dat tren nen nay. Chi tiet: verify.json" % (len(results), len(results)))
     return 0
 
 

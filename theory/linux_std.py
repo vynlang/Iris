@@ -134,8 +134,20 @@ def wsl(cmd: str, distro: str = DISTRO) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
+def local_sh(cmd: str) -> subprocess.CompletedProcess:
+    """Chay ngay tren may — dung khi chinh may la Linux (runner CI)."""
+    return subprocess.run(["sh", "-c", cmd], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+
+
+def _is_linux_native() -> bool:
+    return sys.platform.startswith("linux")
+
+
 def _have_wsl() -> bool:
     """wsl.exe in `-l -q` bang UTF-16LE, nen stdout co byte 0 giua cac ky tu."""
+    if _is_linux_native():
+        return False
     try:
         r = subprocess.run(["wsl", "-l", "-q"], capture_output=True, timeout=60)
         return r.returncode == 0 and b"D\x00e\x00b\x00i\x00a\x00n" in (r.stdout or b"")
@@ -144,21 +156,26 @@ def _have_wsl() -> bool:
 
 
 def _run_compiler(compiler: str, extra: str, probe: str, tag: str) -> dict:
-    """Bien dich + chay probe trong /tmp cua WSL. -> dict so do + mangled name."""
+    """Bien dich + chay probe. Tren Windows: trong WSL. Tren Linux: ngay tai cho."""
+    run_cmd = local_sh if _is_linux_native() else wsl
+    prefix = "" if _is_linux_native() else "wsl:"
     src = "/tmp/iris_std_%s.cpp" % tag
     exe = "/tmp/iris_std_%s" % tag
     obj = "/tmp/iris_std_%s.o" % tag
-    script = "cat > {src} <<'IRIS_EOF'\n{body}\nIRIS_EOF\n".format(src=src, body=probe)
-    r = wsl(script)
+    import shlex
+    heredoc = "cat > %s <<'IRIS_EOF'\n%s\nIRIS_EOF\n" % (src, probe)
+    r = run_cmd(heredoc)
     if r.returncode != 0:
-        return {"ok": False, "why": "khong ghi duoc file trong WSL", "err": r.stderr[:400]}
-    build = wsl("%s %s -std=c++20 -O0 -o %s %s 2>&1" % (compiler, extra, exe, src))
+        return {"ok": False, "why": "khong ghi duoc file (cat)", "err": (r.stderr or "")[:400]}
+    build = run_cmd("%s %s -std=c++20 -O0 -o %s %s 2>&1" % (compiler, extra, exe, src))
     if build.returncode != 0:
-        return {"ok": False, "why": "bien dich that bai (%s)" % compiler, "err": build.stdout[:600]}
-    run = wsl(exe)
+        return {"ok": False, "why": "bien dich that bai (%s)" % compiler,
+                "err": (build.stdout or build.stderr or "")[:600]}
+    run = run_cmd(exe)
     if run.returncode != 0:
         return {"ok": False, "why": "chay that bai", "err": (run.stdout + run.stderr)[:600]}
-    data = {"ok": True, "compiler": compiler, "flag": extra.strip(), "values": {}}
+    data = {"ok": True, "compiler": compiler, "flag": extra.strip(), "values": {},
+            "where": "linux-native" if _is_linux_native() else "wsl:" + DISTRO}
     for line in run.stdout.splitlines():
         parts = line.split()
         if len(parts) == 2:
@@ -166,31 +183,37 @@ def _run_compiler(compiler: str, extra: str, probe: str, tag: str) -> dict:
         elif len(parts) > 2:
             data["values"][parts[0]] = parts[1:]
     # mangled name: de obj lai roi hoi nm
-    nm = wsl("%s %s -std=c++20 -O0 -c -o %s %s && nm --defined-only %s" % (compiler, extra, obj, src, obj))
+    nm = run_cmd("%s %s -std=c++20 -O0 -c -o %s %s && nm --defined-only %s"
+                 % (compiler, extra, obj, src, obj))
     names = [ln.split()[-1] for ln in (nm.stdout or "").splitlines() if ln.split()]
     data["symbols"] = sorted(set(n for n in names if n.startswith(("_Z", "??"))))
-    wsl("rm -f %s %s %s" % (src, exe, obj))
+    run_cmd("rm -f %s %s %s" % (src, exe, obj))
     return data
 
 
 def measure(with_wsl: bool | None = None) -> dict:
+    """with_wsl: None = tu do; True = chay trong WSL; False = chay ngay tai cho (Linux)."""
+    native = _is_linux_native()
     if with_wsl is None:
-        with_wsl = _have_wsl()
+        with_wsl = (not native) and _have_wsl()
+    elif native and with_wsl:
+        with_wsl = False                      # tren Linux thi khong co WSL de ma dung
     out = {"ok": False, "why": "", "libs": {}}
-    if not with_wsl:
-        out["why"] = "khong co WSL (distro %s) — them bang tay o STRING-VEC-ABI §7" % DISTRO
+    if not native and not with_wsl:
+        out["why"] = "khong co WSL (distro %s) — may Windows khong do duoc libstdc++" % DISTRO
         return out
     libs = _run_compiler("g++", "", PROBE, "libstdcpp")
     libs_cxx = _run_compiler("clang++", "-stdlib=libc++", PROBE, "libcxx")
     if not libs.get("ok"):
-        out["why"] = libs.get("why", "?")
+        out["why"] = libs.get("why", "?") + " — dat IRIS_WSL_DISTRO hoac chay tren Linux"
         out["err"] = libs.get("err", "")
         return out
     out["ok"] = True
     out["libs"]["libstdc++"] = libs
     out["libs"]["libc++"] = libs_cxx if libs_cxx.get("ok") else {
         "ok": False, "why": libs_cxx.get("why", "?"), "err": libs_cxx.get("err", "")}
-    out["distro"] = DISTRO
+    out["where"] = libs.get("where", "?")
+    out["distro"] = "linux-native" if native else DISTRO
     return out
 
 

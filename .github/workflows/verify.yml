@@ -30,14 +30,19 @@ jobs:
           python-version: "3.12"
 
       # windows-latest có sẵn LLVM; nếu không, cài thêm rồi trỏ IRIS_CLANG vào.
+      # `cl.exe` chỉ có sau khi chạy vcvars64.bat, nên phải gọi nó trong CÙNG bước
+      # (biến môi trường không sống qua các bước). verify.py tự gọi lại vcvars nếu
+      # cần — đó là lý do bước này chỉ in ra đường dẫn.
       - name: Toolchain
         shell: pwsh
         run: |
           clang++ --version
-          $vc = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat" |
+          $vc = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat" -ErrorAction SilentlyContinue |
                 Select-Object -First 1
           if (-not $vc) { throw "khong thay MSVC" }
           "vcvars: $($vc.FullName)"
+          cmd /c "`"$($vc.FullName)`" >nul 2>&1 && cl 2>&1 | Select-Object -First 2"
+          if (Test-Path "verify.py") { Select-String -Path verify.py -Pattern "vcvars" | Select-Object -First 3 }
 
       - name: verify
         shell: pwsh
@@ -71,29 +76,26 @@ jobs:
           clang++ --version | head -1
           uname -m
 
-      # `linux_std` là khẳng định Linux duy nhất không cần MSVC. Các khẳng định
-      # còn lại (golden, crosslink, stl_parity, ownership...) cần `cl.exe` nên
-      # đúng là đỏ trên runner này — đó là giới hạn đã ghi ở VERIFY.md §3 mục 3,
-      # không phải lỗi mới. Bước này chỉ đòi `linux_std` xanh.
-      - name: verify (linux_std)
+      - name: verify
+        run: |
+          set -e
+          python verify.py
+          python -c "import json;d=json.load(open('verify.json'));print(d['fingerprint'])"
+
+      - name: Gate — khang dinh Linux phai xanh
         run: |
           set -e
           python - <<'PY'
-          import sys, pathlib
-          sys.path.insert(0, "theory")
-          from linux_std import measure, claims
-          m = measure(with_wsl=None)
-          if not m.get("ok"):
-              sys.exit("khong do duoc libstdc++: %s" % m.get("why"))
-          c = claims(m)
-          bad = [k for k, ok in c.items() if not ok]
-          v = m["libs"]["libstdc++"]["values"]
-          print("libstdc++ x86_64: sizeof=%s sso=%s grow=%s" % (
-              v.get("sizeof_string"), v.get("sso_max_chars"),
-              "/".join(v.get("grow_string", [])[:2])))
-          print("%d/%d khang dinh Linux dat" % (len(c) - len(bad), len(c)))
-          if bad:
-              sys.exit("lech: " + ", ".join(bad))
+          import json, sys
+          d = json.load(open("verify.json"))
+          c = {x["id"]: x for x in d["claims"]}
+          lx = c.get("linux_std", {})
+          print("linux_std:", lx.get("ok"), "—", lx.get("note"))
+          if lx.get("ok") is not True:
+              sys.exit("khang dinh Linux do")
+          # Tren runner nay MSVC-only claim la 'khong kiem duoc', khong phai do.
+          skipped = [k for k, v in c.items() if v.get("ok") is None]
+          print("khong kiem duoc o day (thieu MSVC): %d/%d" % (len(skipped), len(c)))
           PY
 
       - uses: actions/upload-artifact@v4

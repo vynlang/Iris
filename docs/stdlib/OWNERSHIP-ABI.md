@@ -15,10 +15,12 @@
 
 ## Luật đặt tên: mượn tên STL **chỉ khi** bitcast được
 
-> **Gốc của luật này là bản chất ngôn ngữ, không phải sở thích.** Vyn (tên cũ **Ivy**) là
-> **C++ superset an toàn hơn**: giữ **tên** và **cách dùng** của C++, được phép **thêm ràng
-> buộc**, và mã C++ phải **copy-paste được vào `unverified`**. Vì vậy tên Rust không có chỗ
-> đứng ở đây — kể cả khi khái niệm tương đương.
+> **Gốc của luật này là bản chất ngôn ngữ, không phải sở thích.** Vyn giữ **tên** và **cách
+> dùng** của C++ (80–90% cú pháp lấy trực tiếp từ C++), thêm ràng buộc ở chỗ C++ để ngỏ — nhưng
+> **không** phải superset chạy nguyên. Cách nói chính xác, theo chính README của Vyn: *"nếu C3
+> là modern C, thì Vyn là modern C++"* — quen, **không** drop-in. Mã C++ chuyển sang được **từng
+> phần**, và phần nào vào cửa nào là tuỳ mã: vướng kiểm tra borrow → `unverified`; cần thao tác
+> thô → `unsafe`; còn lại **phải sửa**. Vì vậy tên Rust không có chỗ đứng ở đây.
 
 Vyn dùng lại tên kiểu của STL ở đúng chỗ nó **thay thế được** kiểu STL đó:
 
@@ -233,9 +235,10 @@ Vì nó tự biết cách giải phóng: hàm `release` của Vyn đọc control
 >
 > Hình dạng API đã rõ vì nó **không phải quyết định mới**: cùng tên, cùng cách dùng C++
 > (`thread`, `mutex`, `lock_guard`, `condition_variable`), thêm ràng buộc ở chỗ C++ để người
-> viết tự chịu; và mã C++ đua nhau **vẫn copy-paste được** — nhưng vào `unverified`, nơi ngữ
-> nghĩa là **của C++** (race = UB), không phải "an toàn". Điều đó chỉ viết được khi O3 tách
-> `unsafe` khỏi `unverified`.
+> viết tự chịu. Mã C++ đua nhau **không** paste nguyên được — nó vào `unverified` (bỏ kiểm
+> borrow, **không** cấp quyền thô), và ở đó ngữ nghĩa là **của C++**: race vẫn là UB, không phải
+> "an toàn". Mức tương thích đúng như C3 với C: quen, không drop-in, nhiều chỗ phải sửa. Điều
+> này chỉ viết được khi O3 tách `unsafe` khỏi `unverified`.
 
 Vyn 0.7 chưa có `thread`/`spawn`, nên chưa có `arc_ptr` trong hợp đồng. Đây là quyết định có
 lý do, không phải bỏ quên.

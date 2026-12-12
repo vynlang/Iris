@@ -152,6 +152,12 @@ def check_script(script: str, want: str) -> tuple:
     code, out, secs = run(script)
     tail = [l for l in out.strip().splitlines() if l.strip()][-1:]
     ok = code == 0 and want in out
+    if not ok:
+        # In ly do that bai: tren runner khong co terminal de doc log bang mat.
+        bad = [l for l in out.splitlines() if re.search(r"\b(?:FAIL|loi|error)\b", l, re.I)][:6]
+        if bad:
+            return False, "%s (%.1fs) || %s" % (tail[0].strip() if tail else "?", secs,
+                                                " / ".join(l.strip()[:160] for l in bad))
     return ok, ("%s (%.1fs, exit %d)" % (tail[0].strip() if tail else "?", secs, code))
 
 
@@ -225,8 +231,13 @@ def main() -> int:
         t0 = time.time()
         try:
             if how is None:
-                ok = "?" not in (fp["clang"], fp["cl"])
-                note = fp["clang"][:40]
+                # Chi doi hoi mot compiler chay duoc: Windows can cl.exe, Linux can clang++.
+                need = ("clang", "cl") if on_windows() else ("clang",)
+                miss = [k for k in need if "?" in fp[k]]
+                ok = not miss
+                note = fp["clang"][:40] if ok else "thieu " + ", ".join(miss)
+                if ok and on_windows() and "Microsoft" not in fp["cl"]:
+                    ok, note = None, "clang co nhung khong goi duoc cl.exe — bo qua"
             elif not on_windows() and how != "lx":
                 # MSVC-only claim tren nen khong co cl.exe: khong phai loi tai lieu,
                 # ma la "khong kiem duoc o day". `linux_std` la khang dinh Linux.

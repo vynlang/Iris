@@ -25,10 +25,10 @@ vyn tại ảnh chụp trên**, không phải kho này.
 
 | Tệp | Nội dung | Trạng thái |
 |---|---|---|
-| [docs/ABI-MAP.md](docs/ABI-MAP.md) | Bản đồ ABI: layout, symbol, vtable, calling convention, bảng nợ G1–G10, mức L0–L3, quyết định D1–D4 | 🟡 nháp để chốt |
-| [docs/ABI-SYMBOLS.md](docs/ABI-SYMBOLS.md) | Thiết kế symbol / name mangling: hợp đồng hiện tại, đối chiếu clang cho cả hai ABI, yêu cầu tối thiểu, fixture | 🟡 nháp để chốt |
-| [docs/ABI-VTABLE.md](docs/ABI-VTABLE.md) | Layout vtable, RTTI, thunk; kế hoạch L2 → L3 | 🟡 nháp để chốt |
-| [docs/ABI-CALL-COST.md](docs/ABI-CALL-COST.md) | Mô hình và giao thức đo chi phí gọi Vyn ↔ C++ so với Rust/Zig↔C/C++ | 🟡 nháp để chốt |
+| [docs/ABI-MAP.md](docs/ABI-MAP.md) | Bản đồ ABI: layout, symbol, vtable, calling convention, bảng nợ G1–G10, mức L0–L3, quyết định D1–D4; **§2.5 bảng Linux/Itanium 17 hình dạng, §10 cái gì giống/khác giữa hai ABI** | 🟡 nháp để chốt |
+| [docs/ABI-SYMBOLS.md](docs/ABI-SYMBOLS.md) | Thiết kế symbol / name mangling: hợp đồng hiện tại, đối chiếu clang cho cả hai ABI, **§4A bảng mã Itanium đo thật** (25 kiểu + 5 quy tắc + `std::` cái nào ổn định), yêu cầu tối thiểu, fixture | 🟡 nháp để chốt |
+| [docs/ABI-VTABLE.md](docs/ABI-VTABLE.md) | Layout vtable, RTTI, thunk; kế hoạch L2 → L3; **§4 Itanium đo thật** — 5 slot, hai slot dtor, `_ZTI` ba hình dạng, bảng phụ `-16` + `_ZThn16_`, và vì sao trên Linux L2 **không thể** không có typeinfo | 🟡 nháp để chốt |
+| [docs/ABI-CALL-COST.md](docs/ABI-CALL-COST.md) | Mô hình và giao thức đo chi phí gọi Vyn ↔ C++ so với Rust/Zig↔C/C++; **§9** Linux có đổi kết luận không | 🟡 nháp để chốt |
 | [docs/windows/TYPE-MAP.md](docs/windows/TYPE-MAP.md) | Ánh xạ kiểu Vyn ↔ C++ trên Windows, đo bằng **MSVC thật** (`cl.exe` 19.51) + clang: hai họ kiểu (nguyên thuỷ Vyn vs thuần C theo `--target`), mã đúng x86/x64; trạng thái quyết định V1–V5; cổng `#pragma vyn cnumber` + cảnh báo | 🟢 đã chốt · chờ sửa |
 | [docs/windows/FINDINGS-v0.6.0.md](docs/windows/FINDINGS-v0.6.0.md) | 12 phát hiện của Iris đối với đội triển khai (F1–F12): sai mangling, sai độ rộng, lỗ hổng biểu đạt, ngữ nghĩa `#pragma vyn cnumber` — mỗi mục kèm mức P0–P3, `file:dòng`, output đo | 🟢 sẵn sàng chuyển |
 | [docs/FOR-DEV-TEAM.md](docs/FOR-DEV-TEAM.md) | **Một trang cho đội `ivyc`**: Iris đang đo ra cái gì hỏng trong Vyn — `file:dòng`, hiện tượng, đặc tả bản vá, và lệnh đo lại. Hôm nay `0/30` = A1 (mangle, 15 dòng) + A2 (`byval`/`sret`, 15 dòng) + callconv; chuỗi V crash/rò rỉ. Không giải thích ABI, chỉ việc phải sửa | 🔴 việc đang mở |
@@ -36,13 +36,13 @@ vyn tại ảnh chụp trên**, không phải kho này.
 | [docs/stdlib/NONTRIVIAL-ELEM-ABI.md](docs/stdlib/NONTRIVIAL-ELEM-ABI.md) | **Vòng đời phần tử** — vì sao `vector<T>` với `T` không trivial chưa qua biên được, đo bằng `vyn-stage0` chứ không đọc spec: bốn lỗ hổng (không chaining dtor của field, không gọi được `~T()`, copy ctor parse nhưng **không được gọi** = bit-copy, không có move ctor), **bốn giả định cũ đã bị bác bỏ** kèm §1, chỗ memcpy hỏng (double free) và chỗ **tình cờ đúng** (SSO) | 🔴 chặn tới khi G-a/G-b/G-c xong |
 | [docs/stdlib/OWNERSHIP-ABI.md](docs/stdlib/OWNERSHIP-ABI.md) | Đặc tả quyền sở hữu: `Box<T>` (1 từ, bit-tương thích `unique_ptr`), `Box<T,D>` (2 từ, **deleter ở word 0**), `Rc`/`Arc` (control block một khối, **không** bitcast `shared_ptr`), `??_G` ở slot 0, cặp `operator new`/`delete`, quá-aligned; bảng 8 kiểu không tương thích kèm số đo và cách thay thế | 🟢 đã chốt (O1–O10) |
 | [docs/stdlib/STRING-VEC-ABI.md](docs/stdlib/STRING-VEC-ABI.md) | Đặc tả bố cục & ABI của thư viện chuẩn Vyn: `string`, `string_view`, `span<T>`, `vector<T>` (bỏ tiền tố `std::`), trùng bit với STL của target — đo trên MSVC x86+x64 **và trên Linux thật qua WSL**; hợp đồng cấp phát CRT; **một đặc tả, hai thunk** (S11): ba trong bốn kiểu giống hệt nhau ở MSVC lẫn libstdc++, chỉ `string` cần thunk; đối chứng chi phí với Rust | 🟢 đã chốt (S1–S14) |
-| [docs/VERIFY.md](docs/VERIFY.md) | **Cách tự kiểm chứng mà không cần tin Iris**: 10 khẳng định, lệnh tái sinh từng cái, giới hạn của phép kiểm, quy trình nghiệm thu khẳng định mới | 🟢 chốt |
+| [docs/VERIFY.md](docs/VERIFY.md) | **Cách tự kiểm chứng mà không cần tin Iris**: 13 khẳng định, lệnh tái sinh từng cái, giới hạn của phép kiểm, quy trình nghiệm thu khẳng định mới | 🟢 chốt |
 | [docs/HANDOFF-G2-G4.md](docs/HANDOFF-G2-G4.md) | Đặc tả chuyển giao để đội triển khai đóng **G2** (mangle struct `U<ten>@@`) và **G4** (`byval`/`sret`/phân loại aggregate): gốc `file:dòng`, bảng vàng 17 hình dạng đo bằng clang **và** `cl.exe` (cross-link hai chiều, hai target), quy tắc x64/x86, cạm bẫy, thứ tự commit, tiêu chí nghiệm thu | 🟢 sẵn sàng chuyển |
 | [docs/NEXT-STEPS.md](docs/NEXT-STEPS.md) | **Một trang duy nhất trả lời "làm gì tiếp"**: bốn chuỗi độc lập (V vòng đời giá trị, A ABI, S thư viện chuẩn, M đo chi phí) với thứ tự bắt buộc bên trong từng chuỗi, cái nào chặn cái nào, cổng tự kiểm của từng chuỗi, điều kiện bật CI, và ba việc bắt đầu được **hôm nay** không chờ gì | 🟢 tra cứu, điều phối |
-| [verify.py](verify.py) | Chạy lại **toàn bộ** khẳng định trong `docs/` bằng toolchain của chính máy đang chạy: bảng vàng, đối chiếu bảng tài liệu với số đo mới, cross-link clang↔`cl` hai chiều hai target, probe 5/5, parity STL 54/54, hợp đồng sở hữu 47/47, họ `basic_string<C>` 92/92, vòng đời phần tử 50/50, libstdc++ thật qua WSL; ghi `verify.json` kèm phiên bản toolchain | ✅ 10/10 hôm nay |
+| [verify.py](verify.py) | Chạy lại **toàn bộ** khẳng định trong `docs/` bằng toolchain của chính máy đang chạy: bảng vàng, đối chiếu bảng tài liệu với số đo mới, cross-link clang↔`cl` hai chiều hai target, probe 5/5, parity STL 54/54, hợp đồng sở hữu 47/47, họ `basic_string<C>` 92/92, vòng đời phần tử 50/50, **và bốn khẳng định Linux** (libstdc++ thật, bảng vàng Itanium, g++↔clang++ mangling, bảng ABI-MAP §2.5); ghi `verify.json` kèm phiên bản toolchain | ✅ 13/13 hôm nay |
 | [theory/abi_crosslink.py](theory/abi_crosslink.py) | Kiểm chứng chéo: cùng một TU C++, callee/caller tráo `clang++` ↔ `cl.exe`, so hash struct nhận được — chứng minh bảng vàng là ABI MSVC thật, không phải "clang tự nghĩ ra" | ✅ x64+x86, 16 hình dạng, 2 chiều |
 | [theory/abi_msvc_theory.py](theory/abi_msvc_theory.py) | Kiểm chứng lý thuyết: phát LLVM IR đúng hình dạng MSVC x64 rồi cho clang++ link với C++ thật | ✅ 5/5 probe đạt |
-| [theory/abi_sweep.py](theory/abi_sweep.py) | In **bảng vàng** cho G2/G4: sinh 17 hình dạng struct, hỏi `clang++` cho cả x64 và x86, in ra symbol + chữ ký IR mà Vyn phải sinh (đầu vào của HANDOFF §2) | ✅ 17/17 hình dạng |
+| [theory/abi_sweep.py](theory/abi_sweep.py) | In **bảng vàng MSVC** cho G2/G4: sinh 17 hình dạng struct, hỏi `clang++` cho cả x64 và x86, in ra symbol + chữ ký IR mà Vyn phải sinh (đầu vào của HANDOFF §2) | ✅ 17/17 hình dạng |
 | [theory/abi_fixtures.py](theory/abi_fixtures.py) | **Cổng nghiệm thu G2/G4**: sinh fixture Vyn, chạy `vyn --llvm`, so symbol + chữ ký IR với bảng vàng clang; thoát mã 1 khi còn dòng đỏ | 🔴 0/30 hôm nay (G1+G2+G4 chưa đóng) |
 | [theory/call_cost.py](theory/call_cost.py) | Protocol v0 đo chi phí gọi: T0/T1 (C++), T5/T6 (Rust/Zig qua shim `extern "C"`), T7/T8 (gọi C trực tiếp) — `rdtsc`+`lfence`, tiến trình riêng, xen kẽ A/B/B/A, trừ vòng rỗng | ✅ bảng nền ở [ABI-CALL-COST.md](docs/ABI-CALL-COST.md) §6 |
 | [theory/stl_parity.py](theory/stl_parity.py) | Kiểm chứng parity bố cục STL: sinh probe C++, biên dịch `cl` cho **cả x86 và x64**, đối chiếu 54 con số (size, offset, ngưỡng SSO, 0 cấp phát khi adopt, **thunk S11** khứ hồi byte-exact sang bố cục libstdc++/libc++ dựng mô phỏng) | ✅ 54/54 đạt |
@@ -50,13 +50,15 @@ vyn tại ảnh chụp trên**, không phải kho này.
 | [theory/string_family.py](theory/string_family.py) | Đo họ `basic_string<C>` (C = 1/2/4 byte) trên x86+x64: `sizeof`/align, ngưỡng SSO 15/7/3, khối SSO do Vyn dựng cho C++ đọc và `push_back`, khối heap do Vyn cấp cho C++ nhận và tự giải phóng đúng một lần, `sizeof(wchar_t) == 2` | ✅ 92/92 đạt |
 | [theory/vector_nontrivial.py](theory/vector_nontrivial.py) | Đo phía C++ cho `vector<T>` không trivial, x86+x64: huỷ gọi `~T()` đúng `n` lần; grow **move-construct** từng phần tử (`3 move / 0 copy / 3 dtor`); `T` trivial thì realloc bằng memcpy; **memcpy làm gì** — chuỗi SSO thì đúng (dữ liệu trong object), chuỗi dài thì hai chủ → **double free**, kiểu tự trỏ thì con trỏ nội bộ vẫn trỏ chỗ cũ | ✅ 50/50 đạt |
 | [theory/vyn_lifetime_probe.py](theory/vyn_lifetime_probe.py) | Bảng trạng thái **của Vyn** (không phải của C++): chạy `vyn-stage0` trên 5 fixture (lỗ hổng field glue có hai fixture — có `~H` và **không** có `~H`, để bản vá nửa vời không lọt) và in `GAP`/`OK`/`CHG` cho từng lỗ hổng vòng đời; in `CAN SUA TAI LIEU` khi một lỗ hổng được vá — để tài liệu không bị lạc hậu âm thầm | ⚪ 5/5 lỗ hổng còn (khớp tài liệu) |
+| [theory/abi_linux.py](theory/abi_linux.py) | **Bảng vàng Itanium** (Linux) + ba phép đo thật: 17 hình dạng trên `x86_64`/`i686-unknown-linux-gnu`; `g++` ↔ `clang++` có đọc cùng một Itanium không (G-L1 — thay cho cross-link `cl.exe` của Windows); mangling `std::` ổn định đến đâu (G-L2); `_ZTV`/`_ZTI`/thunk đọc từ IR (G-L3) | ✅ 17/17 · G-L1 khớp · G-L3 đạt |
 | [theory/linux_std.py](theory/linux_std.py) | Đo **libstdc++ thật**, không mô phỏng: chạy C++ trong WSL `Debian` (`g++ 12.2`) đọc từng word của `std::string`, in layout/SSO/tăng trưởng/mangled name; **bác bỏ** câu cũ "0 copy trên Linux" — `cap`@16 thay vì @24, tức `string` phải qua thunk, còn `vector<T>` bitcast được | ✅ 11/11 khẳng định |
+| [docs/linux/TYPE-MAP.md](docs/linux/TYPE-MAP.md) | **Bản đối xứng cho Linux (LP64)**: `long` 8 B (`l`) vs `long long` 8 B (`x`), `wchar_t` 4 B, `long double` 16 B; bảng mã Itanium đo bằng `g++` + `clang++`; phải chốt `int64` là `l` hay `x`; bố cục LP64 so với Windows; chỗ Linux **an toàn hơn** (linker bắt được `l` ≠ `x`) và chỗ vẫn im lặng | 🟢 mới, đo thật |
 | [theory/std_survey.py](theory/std_survey.py) | Khảo sát các kiểu std **còn lại** (`unique_ptr`, `shared_ptr`, `function`, `optional`, `variant`, `map`, `unordered_map`, `deque`, `list`, `array`, `wstring`, `u16string`, `pair`, `tuple`): `sizeof`/`alignof` trên x86+x64 kèm `is_trivially_copyable`/`is_trivially_destructible` — đầu vào để quyết định kiểu nào bitcast được | ✅ 15 kiểu, 2 target |
 
 ## Tự kiểm chứng trong một lệnh
 
 ```
-python verify.py        # 10 khẳng định: golden, doc_table, crosslink, probes, stl_parity, ownership, string_family, elem_life, linux_std, toolchain
+python verify.py        # 13 khẳng định: 10 MSVC + linux_std, linux_golden, linux_mangle, linux_doc
 ```
 
 Không tin bảng trong tài liệu? `doc_table` đọc chính bảng đó rồi **so với số đo lại** bằng
@@ -110,13 +112,15 @@ thu để câu trên có thể sai được.
 | Mã | Nội dung | Trạng thái |
 |---|---|---|
 | **D1** | ABI danh nghĩa = ABI nền tảng đích (Itanium trên POSIX, MSVC trên Windows), không có ABI "Vyn" | ✅ chốt |
-| **D2** | Làm **MSVC trước**; Itanium sau, nhưng fixture phải chạy được cả hai từ đầu | ✅ chốt |
+| **D2** | Làm **MSVC trước** về thứ tự; **Linux là ABI thứ hai song song**, không phải giai đoạn sau. Fixture phải chạy cả hai từ đầu — bảng Itanium là **yêu cầu**, không phải tham chiếu | ✅ chốt lại 2026-12-12 |
 | **D3** | RTTI/L3 có mở trong 7.x hay không: **dự án chính quyết định**, Iris không tự quyết. Trong tài liệu này L3 được coi là *ngoài phạm vi* cho tới khi có quyết định đó | ⏳ chờ chủ dự án |
 | **D4** | `extern "C"` là ABI C, độc lập D1, không đổi tên | ✅ chốt |
 
-Hệ quả của D2: mọi fixture/`file:dòng` ưu tiên đối chiếu `clang -target
-x86_64-pc-windows-msvc`; bảng Itanium trong `ABI-SYMBOLS.md` §4 giữ lại làm tham chiếu
-cho giai đoạn sau, không phải yêu cầu của 7.x.
+Hệ quả của D2 (mới): mỗi dòng nợ ABI có **hai** cột đối chiếu — `clang -target
+x86_64-pc-windows-msvc` **và** `-target x86_64-unknown-linux-gnu`. Bảng Itanium ở
+[ABI-SYMBOLS.md](docs/ABI-SYMBOLS.md) §4A và [ABI-VTABLE.md](docs/ABI-VTABLE.md) §4 là
+**yêu cầu của 7.x**, không phải "để sau". Trên Linux, D3 (RTTI) chặn sớm hơn: `_ZTI` là
+slot 1 của `_ZTV` và bắt buộc.
 
 ## Kiểm thử lý thuyết
 
@@ -141,13 +145,15 @@ Thứ tự công việc còn lại nằm ở **một chỗ duy nhất**: [docs/N
 (bốn chuỗi V/A/S/M, cái nào chặn cái nào, cổng của từng chuỗi). Ở đây chỉ giữ những điều
 kiện áp dụng cho **mọi** lần merge:
 
-1. **D2 đã chốt; D3 chờ dự án chính** — D3 không chặn bất kỳ bước nào đến hết A3.
+1. **D2 đã chốt lại (Linux song song); D3 chờ dự án chính** — D3 không chặn bước nào đến
+   hết A3 **trên Windows**, nhưng trên Linux A7 (vtable) cần một quyết định D3 tối thiểu.
 2. **Ba tài liệu ABI vẫn là bản nháp** (`ABI-MAP`, `ABI-SYMBOLS`, `ABI-VTABLE`): rà lại trên
    một cây mới hơn (seed 0.6.0 thay vì 0.5.0) trước khi tuyên bố chúng chốt — mọi số liệu
    hiện lấy từ ảnh chụp `dec8e07`.
-3. Trước khi merge bất cứ thay đổi tài liệu nào: `python verify.py` phải xanh 10/10, và nếu
-   đổi số trong bảng §2 của HANDOFF thì phải đổi kèm nguồn (nếu không `doc_table` sẽ đỏ).
+3. Trước khi merge bất cứ thay đổi tài liệu nào: `python verify.py` phải xanh **13/13**, và
+   nếu đổi số trong bảng §2 của HANDOFF hoặc §2.5 của ABI-MAP thì phải đổi kèm nguồn (nếu
+   không `doc_table` / `linux_doc` sẽ đỏ ngay).
 4. Fixture chỉ được thêm vào kho vyn **sau** khi tài liệu tương ứng chốt (ABI-MAP §5).
 5. **CI đã dựng, chưa bật** (`.github/workflows/verify.yml`, chỉ `workflow_dispatch`). Bật
-   sau khi `abi_fixtures.py` đạt 30/30, tức G1+G2+G4 đã đóng. Điều kiện đầy đủ:
-   [docs/VERIFY.md](docs/VERIFY.md) §7.
+   sau khi `abi_fixtures.py` đạt 30/30 **trên cả Windows và Linux**, tức A1+A2 **và** A5+A6
+   đã đóng. Điều kiện đầy đủ: [docs/VERIFY.md](docs/VERIFY.md) §7.

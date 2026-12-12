@@ -204,6 +204,78 @@ def check_linux_std() -> tuple:
         v.get("sso_max_chars"), "/".join(v.get("grow_string", [])[:2]))
 
 
+def check_linux_mangle() -> tuple:
+    """G-L1/G-L2: g++ va clang++ THAT phai doc cung mot Itanium.
+    Day la phep thay the hop le cho cross-link cl.exe cua Windows (ABI-MAP §9)."""
+    sys.path.insert(0, str(ROOT / "theory"))
+    from abi_linux import cross_check_compilers, std_names
+    cc = cross_check_compilers()
+    if cc.get("skipped"):
+        return True, "khong do duoc (%s) — bo qua" % cc["skipped"]
+    if not cc.get("ok"):
+        return False, "g++ va clang++ LECH: %d chi g++, %d chi clang" % (
+            len(cc.get("gcc_only", [])), len(cc.get("clang_only", [])))
+    sn = std_names()
+    if sn.get("skipped"):
+        return True, "khong do duoc (%s) — bo qua" % sn["skipped"]
+    if not sn.get("ok"):
+        return False, "mangling std LECH giua g++ va clang++"
+    if not sn.get("documented"):
+        return False, "vector khong mang ten da ghi (_Z3clsRKSt6vectorIiSaIiEE)"
+    return True, "khop %d symbol; string [abi:cxx11]=%s span Lm..615=%s" % (
+        cc["count"], sn["has_abi_tag"], sn["span_parameterized"])
+
+
+def check_doc_linux() -> tuple:
+    """Bang Linux trong ABI-MAP §2.5 phai khop so do lai cua abi_linux.golden().
+
+    So tach phan: `reg i32 x1` khac `i32` khong lam dong sai — bang trong tai lieu
+    viet `i32` (doc de hieu), con `classify()` phan biet "tham so nguyen thuy di
+    trong thanh ghi" voi "aggregate coerce". Cai phai khop la: co byval/sret khong,
+    va kieu co ban la gi. Khong so khop nguyen van: nguong trong tai lieu va
+    nguong cua script co the dien dat khac nhau ma cung dung.
+    """
+    sys.path.insert(0, str(ROOT / "theory"))
+    from abi_linux import golden
+    doc = (ROOT / "docs" / "ABI-MAP.md").read_text(encoding="utf-8")
+    bare = doc.replace("**`sret`**", "`sret`").replace("`,`", ",")
+
+    def norm(pv: str) -> str:
+        """`reg i32 x1` -> `i32`; `reg i32/i64 x2` -> `i32,i64 ×2`; `-` -> `—`."""
+        if pv == "-":
+            return "—"
+        if pv.startswith("reg "):
+            t, cnt = pv[4:].split(" x")
+            return "`%s`" % t if cnt == "1" else "`%s` ×%s" % (t, cnt)
+        if pv.startswith("byval"):
+            return "byval align %s" % pv.split()[-1]
+        return pv
+
+    bad, n = [], 0
+    for r in golden():
+        n += 1
+        body = (" { " + r["body"] + " }") if r["body"] else " {}"
+        head = "| `" + r["name"] + body + "` |"
+        line = next((l for l in bare.splitlines() if l.startswith(head)), None)
+        if line is None:
+            bad.append(r["name"] + " (thieu dong)")
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")][1:]
+        if len(cells) != 4:
+            bad.append(r["name"] + " (sai so cot)")
+            continue
+        want = [norm(r["x64_param"]), "`%s`" % r["x64_ret"],
+                norm(r["x86_param"]), "`%s`" % r["x86_ret"]]
+        diff = [i for i in range(4) if cells[i] != want[i]]
+        if diff:
+            bad.append("%s@%s (doc `%s` vs do `%s`)" % (r["name"],
+                       ["x64-param", "x64-ret", "x86-param", "x86-ret"][diff[0]],
+                       cells[diff[0]], want[diff[0]]))
+    if bad:
+        return False, "%d/%d dong lech: %s" % (len(bad), n, "; ".join(bad[:3]))
+    return True, "%d/%d dong trong ABI-MAP §2.5 khop" % (n, n)
+
+
 CLAIMS = [
     ("toolchain", "clang++ va cl.exe chay duoc", None),
     ("golden", "bang vang 17 hinh dang do lai duoc", "sweep"),
@@ -215,7 +287,13 @@ CLAIMS = [
     ("string_family", "basic_string<C> khop MSVC cho C=1,2,4 (92 kiem tra)", "sf"),
     ("elem_life", "vong doi phan tu vector<T> khop C++ (50 kiem tra)", "life"),
     ("linux_std", "bo cuc libstdc++ THAT khop mang §2.5/§2.9", "lx"),
+    ("linux_golden", "bang vang Itanium 17 hinh dang, ca x64 va x86", "lg"),
+    ("linux_mangle", "g++ va clang++ THAT doc cung mot Itanium (G-L1/G-L2)", "lm"),
+    ("linux_doc", "bang Linux trong ABI-MAP §2.5 khop so do lai", "ld"),
 ]
+
+# Khang dinh doc lap voi MSVC: tren nen khong co cl.exe thi van phai chay.
+LINUX_CLAIMS = {"lx", "lg", "lm", "ld"}
 
 
 def main() -> int:
@@ -242,7 +320,7 @@ def main() -> int:
                 note = fp["clang"][:40] if ok else "thieu " + ", ".join(miss)
                 if ok and on_windows() and "Microsoft" not in fp["cl"]:
                     ok, note = None, "clang co nhung khong goi duoc cl.exe — bo qua"
-            elif not on_windows() and how != "lx":
+            elif not on_windows() and how not in LINUX_CLAIMS:
                 # MSVC-only claim tren nen khong co cl.exe: khong phai loi tai lieu,
                 # ma la "khong kiem duoc o day". `linux_std` la khang dinh Linux.
                 ok, note = None, "khong co MSVC tren nen nay — bo qua"
@@ -266,6 +344,14 @@ def main() -> int:
                 ok, note = check_script("vector_nontrivial.py", "50/50")
             elif how == "lx":
                 ok, note = check_linux_std()
+            elif how == "lg":
+                code, out, _ = run("abi_linux.py", timeout=600)
+                ok = code == 0
+                note = "exit %d" % code
+            elif how == "lm":
+                ok, note = check_linux_mangle()
+            elif how == "ld":
+                ok, note = check_doc_linux()
             else:
                 ok, note = False, "check khong ton tai"
         except subprocess.TimeoutExpired:

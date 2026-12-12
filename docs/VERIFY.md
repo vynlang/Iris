@@ -1,8 +1,8 @@
 # Tự kiểm chứng — không cần tin Iris
 
 Tài liệu trong kho này chỉ có giá trị nếu người nhận **tự dựng lại được kết luận trên máy của
-mình**. Trang này là quy trình đó: một lệnh, mười khẳng định, kết quả ghi kèm dấu vân tay
-toolchain.
+mình**. Trang này là quy trình đó: một lệnh, **mười ba** khẳng định, kết quả ghi kèm dấu
+vân tay toolchain.
 
 ```
 python verify.py            # đầy đủ, ~1 phút
@@ -17,7 +17,7 @@ python verify.py --fast     # bỏ stl_parity
 | Toolchain trôi (clang/cl cập nhật) | Quy tắc trong tài liệu âm thầm sai | `doc_table` so bảng tài liệu với số đo mới; lệch là FAIL |
 | Chỉ có suy luận, không có mã | Không biết bảng đúng với MSVC thật hay chỉ đúng với clang | `crosslink`: link clang ↔ `cl.exe` **hai chiều**, **hai target** |
 
-## 2. Mười khẳng định và cách chúng bị phá
+## 2. Mười ba khẳng định và cách chúng bị phá
 
 | ID | Khẳng định | Cách kiểm | FAIL nghĩa là |
 |---|---|---|---|
@@ -31,8 +31,11 @@ python verify.py --fast     # bỏ stl_parity
 | `string_family` | `basic_string<C>` với `C` = 1/2/4 byte: `sizeof`, ngưỡng SSO, chuyển nhượng khối SSO và khối heap | `theory/string_family.py`, 92 kiểm tra | bảng §2.8 của `stdlib/STRING-VEC-ABI.md` sai trên máy bạn |
 | `elem_life` | Vòng đời phần tử của `vector<T>` không trivial: huỷ gọi `~T()` đúng n lần, grow move-construct từng phần tử (không copy), memcpy hỏng chỗ nào (chuỗi dài → double free) và tình cờ đúng chỗ nào (SSO) | `theory/vector_nontrivial.py`, 50 kiểm tra | các số ở §4–§5 của `stdlib/NONTRIVIAL-ELEM-ABI.md` sai trên máy bạn |
 | `linux_std` | Bố cục **libstdc++ thật** (không mô phỏng): `sizeof(string)=32`, `ptr`@0, `len`@8, `cap`@**16**, SSO 15 ký tự ở offset 16 và **không** tự trỏ, tăng trưởng `string` 2×, `vector` ba con trỏ bitcast được | `theory/linux_std.py`, chạy C++ **trong WSL** (`g++`), 11 khẳng định | bảng §2.5/§2.9 của `stdlib/STRING-VEC-ABI.md` sai, tức lập luận "một bố cục + thunk" sai |
+| `linux_golden` | Bảng vàng **Itanium** cho 17 hình dạng, cả `x86_64` **và** `i686-unknown-linux-gnu`; `U3`→`i24`, x86 **luôn** `sret` | `theory/abi_linux.py`, thoát khác 0 khi bảng sai | luật trong `ABI-MAP.md` §2.5 / `HANDOFF-G2-G4.md` §5.7 sai, hoặc clang mất target Linux |
+| `linux_mangle` | `g++` và `clang++` **thật** đọc cùng một Itanium (G-L1), và `std::vector<int>` giữ đúng tên đã ghi (G-L2) | `theory/abi_linux.py` qua `cross_check_compilers()` + `std_names()` | hai hiện thực Itanium bất đồng ⇒ bảng `ABI-SYMBOLS.md` §4A không dùng được |
+| `linux_doc` | **Bảng trong `ABI-MAP.md` §2.5 khớp số đo lại** (17 dòng, 4 cột) | parse bảng tài liệu, so từng ô với `abi_linux.golden()` | tài liệu Linux lạc hậu **hoặc** toolchain đổi hành vi |
 
-Ngoài mười khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
+Ngoài mười ba khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
 (`abi_fixtures.py` và `vyn_lifetime_probe.py`). Hai dòng này *không* chặn: chúng đo Vyn hôm nay,
 không phải tuyên bố của tài liệu. Hôm nay dòng `vyn` ghi `0/30` vì G1/G2/G4 chưa đóng, và dòng
 `life` ghi `5/5 lỗ hổng còn` (khớp `stdlib/NONTRIVIAL-ELEM-ABI.md` §2.2).
@@ -45,11 +48,13 @@ Ghi rõ để không ai trích dẫn quá mức:
    `theory/abi_fixtures.py` trả lời, và hôm nay là 0/30.
 2. **Không** chứng minh chi phí gọi Vyn ↔ C++ thấp hơn Rust/Zig. Phát biểu đó chỉ đo được
    sau khi L1 chạy (G1+G2+G4 xong). Protocol v0 hiện chỉ có nhánh C++/Rust/Zig.
-3. **Không** chứng minh trên nền khác *ở đây*: mọi phép đo chính là MSVC x64/x86 (quyết định
-   D2). `linux_std` là ngoại lệ duy nhất — nó chạy **libstdc++ x86_64 thật** trong WSL, và chỉ
-   đo **bố cục**; nó **không** link Vyn với C++ nên không chứng minh thunk S11 chạy được.
-   Itanium/i686, libc++, và macOS vẫn ngoài phạm vi. Máy không có WSL thì `linux_std` in
-   `bo qua` và vẫn tính là đạt (như `toolchain`), vì thiếu Linux không phải lỗi tài liệu.
+3. **Không** chứng minh Vyn link được với C++ **trên Linux**. Bốn khẳng định Linux
+   (`linux_std`, `linux_golden`, `linux_mangle`, `linux_doc`) đo **phía C++/Itanium và bảng
+   tài liệu**; không cái nào link một module Vyn với C++ — đó là `theory/abi_fixtures.py`, hôm
+   nay `0/30`. Nên "Linux xanh" nghĩa là *luật đã đo đúng*, **không** phải *Vyn đã đúng*.
+   `linux_std` cũng chỉ đo **bố cục**, không chứng minh thunk S11 chạy được.
+   libc++ và macOS vẫn ngoài phạm vi. Máy không có WSL/Linux thì `linux_*` in `bo qua` và vẫn
+   tính là đạt (như `toolchain`), vì thiếu Linux không phải lỗi tài liệu.
 4. **Không** chứng minh layout bitfield, `#pragma pack`, `alignas` (nợ G10) — bảng chỉ đúng
    khi Vyn tính `sizeof`/`alignof` khớp MSVC.
 5. **Không** chứng minh tính ổn định lâu dài: `verify.json` ghi phiên bản toolchain, nên khi
@@ -74,6 +79,7 @@ Khi thêm một khẳng định:
 | `IRIS_CLANG` | đường dẫn `clang++` (mặc định `D:\Cpp\Clang\bin\clang++.exe`) |
 | `IRIS_VYN` | đường dẫn compiler Vyn cho `abi_fixtures.py`; không có thì check đó bỏ qua |
 | `IRIS_VCVARS_X64` / `IRIS_VCVARS_X86` | ép đường dẫn `vcvars64.bat`/`vcvars32.bat` nếu máy có nhiều bản VS |
+| `IRIS_WSL_DISTRO` | tên distro WSL cho `linux_std`/`abi_linux` (mặc định `Debian`); bỏ qua nếu đang chạy trên Linux |
 
 `theory/abi_crosslink.py` tự dò `vcvars*.bat` trong `C:\Program Files[ (x86)]` và
 `D:\Program Files[ (x86)]`; nếu `cl` đã sẵn trên PATH (ví dụ runner CI) thì dùng luôn.
@@ -105,6 +111,10 @@ Thiếu một trong ba, kết luận đó chỉ là ghi chú, không phải bằ
 | `windows` | 🟢 xanh | `9/10 khẳng định đạt (1 không kiểm được ở đây)` — `probes` bị bỏ qua vì runner chạy MSVC **preview** 14.52, xem dưới |
 | `linux` | 🟢 xanh | `2/10 khẳng định đạt (8 không kiểm được ở đây)` — 8 khẳng định kia cần `cl.exe`; `linux_std` **xanh**: `sizeof=32 cap@2 sso=15 grow=30/60` |
 
+> Run đó chạy **trước** khi thêm `linux_golden`/`linux_mangle`/`linux_doc`. Sau khi thêm,
+> runner Linux sẽ in `5/13 … (8 không kiểm được ở đây)`; con số đã đo của run cũ vẫn giữ
+> nguyên để đối chiếu, không sửa lại cho đẹp.
+
 Đó là **lần đo độc lập đầu tiên** khẳng định §2.9 của `stdlib/STRING-VEC-ABI.md`: trên
 libstdc++ thật của Ubuntu runner (không phải WSL của máy Iris), `string` vẫn `cap`@16, SSO 15,
 tăng trưởng 2×. Cổng `Gate — khang dinh Linux phai xanh` đòi `linux_std` phải `true`; nó FAIL
@@ -127,8 +137,9 @@ màu đỏ sẽ dạy người đọc bỏ qua màu đỏ. Mọi khẳng định
 
 Bật khi và chỉ khi **cả hai** điều kiện đúng:
 
-1. `python verify.py` xanh 10/10 trên Windows có MSVC + clang;
-2. `python theory/abi_fixtures.py` đạt **30/30** — tức G1/G2/G4 đã đóng và L1 chạy được.
+1. `python verify.py` xanh hết khẳng định kiểm được trên **cả hai** nền;
+2. `python theory/abi_fixtures.py` đạt **30/30** trên **cả Windows và Linux** — tức A1+A2
+   (MSVC) **và** A5+A6 (Itanium) đã đóng, L1 chạy được trên cả hai.
 
 Trước điều kiện 2, mỗi push sẽ đỏ vì lý do đã biết (Vyn chưa sửa) — CI đỏ thường xuyên sẽ
 dạy người đọc bỏ qua màu đỏ, tệ hơn không có CI.

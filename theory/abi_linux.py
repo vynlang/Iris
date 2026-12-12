@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""Bang vang cho ABI Linux (Itanium C++ ABI, x86_64 + i686).
+"""Bang vang cho ABI Linux (Itanium C++ ABI, x86_64 + i686) + ba phep do that.
 
 Cung vai tro nhu theory/abi_sweep.py, nhung cho target Linux: sinh cung ma tran
-hinh dang struct, hoi clang++ voi target *-unknown-linux-gnu, in ra (symbol,
-chu ky IR) ma Vyn PHAI sinh ra de goi duoc C++ tren Linux.
+hinh dang struct, hoi clang++ voi target *-unknown-linux-gnu, in ra (symbol, chu
+ky IR) ma Vyn PHAI sinh ra de goi duoc C++ tren Linux.
 
-Hai gia dinh cua Iris per-target, va nam assert duoi day kiem chung chung:
-  G-L1  khong co cl.exe tren Linux => toolchain tham chieu chi con MOT
-        (clang), nen phai kiem bang chung doc lap khac: xem theory/abi_linux_crosslink.py
-  G-L2  ABI Linux la Itanium, va Itanium KHONG phu thuoc thu vien chuan
-        (libstdc++ va libc++ cung mot ten mangled) — xem bench_std_names()
+Bon cau hoi, moi cau co phep do that:
+  G-L1  Khong co cl.exe tren Linux thi lay gi lam chong? -> g++ THAT. Itanium khong
+        co hai "truong phai" nhu MSVC, nhung no co hai hien thuc doc lap (GCC va
+        clang); cross_check_compilers() so symbol cua chung.
+  G-L2  Mangling co phu thuoc thu vien chuan khong? -> xem std_names(): `string`
+        CO (nhan __cxx11), `span` CO (tham so Lm18446744073709551615), `vector`
+        KHONG.  Dan den cung ket luan voi STRING-VEC-ABI §2.9 bang mot duong khac.
+  G-L3  Vtable Itanium that su gom nhung gi? -> vtable_facts(): 2 slot dau, cap
+        dtor D1/D2+D0, bang phu voi offset -16, thunk _ZThn16_ co than.
+  G-L4  Bang vang phu thuoc clang hay khong? -> chay tren ca x64 va x86.
 
-Chay: python theory/abi_linux.py
-Dung lai: from abi_linux import golden
+Chay: python theory/abi_linux.py            (WSL tren Windows, hoac Linux that)
+      python theory/abi_linux.py --vtable   (chi in phan vtable)
+Dung lai: from abi_linux import golden, cross_check_compilers, std_names
 """
 from __future__ import annotations
 
@@ -24,17 +30,21 @@ import sys
 import tempfile
 from pathlib import Path
 
-CLANG = os.environ.get("IRIS_CLANG") or shutil.which("clang++") or r"D:\Cpp\Clang\bin\clang++.exe"
-BT = chr(96)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+CLANG = os.environ.get("IRIS_CLANG") or shutil.which("clang++") or r"D:\Cpp\Clang\bin\clang++.exe"
 TARGETS = {"x64": "x86_64-unknown-linux-gnu", "x86": "i686-unknown-linux-gnu"}
+BT = chr(96)
 
 # Phai IMPORT SHAPES tu abi_sweep, khong chep: cung ma tran hinh dang moi so sanh
 # MSVC <-> Itanium moi co nghia.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from abi_sweep import SHAPES  # noqa: E402
 
+# Dung lai dung ba helper cua linux_std: Windows -> WSL, Linux -> chay tai cho.
+from linux_std import wsl, local_sh, _is_linux_native, _have_wsl  # noqa: E402
 
+
+# ------------------------------------------------------------- bang vang IR
 def ir_for(src: Path, target: str, out: Path) -> str:
     r = subprocess.run([CLANG, "-target", target, "-O0", "-S", "-emit-llvm",
                         "-ffreestanding", str(src), "-o", str(out)],
@@ -93,7 +103,8 @@ def classify(params: str) -> str:
 
 def _param_class(param: str) -> str:
     for tok in param.split():
-        if tok in ("ptr", "i8", "i16", "i32", "i64", "i128", "float", "double", "x86_fp80"):
+        if tok in ("ptr", "i8", "i16", "i24", "i32", "i40", "i64", "i128",
+                   "float", "double", "x86_fp80"):
             return tok
     return param.split()[0]
 
@@ -117,7 +128,6 @@ def ret_of(ret: str, params: str) -> str:
 def golden() -> list:
     """Mot dong cho moi hinh dang, ca hai target Itanium."""
     work = Path(tempfile.mkdtemp(prefix="iris-linux-"))
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from abi_sweep import gen
 
     src = work / "sweep.cpp"
@@ -154,79 +164,194 @@ def _find(sig: dict, cpp_name: str):
     return None
 
 
-# ---------------------------------------------------------------- G-L3: mangled
-# name cua STL <=> libstdc++ <-> libc++
-STD_NAMES = [
-    "std::vector<int>",
-    "std::vector<std::string>",
-    "std::vector<bool>",
-    "std::string",
-    "std::string_view",
-    "std::span<int>",            # C++20
-    "std::unique_ptr<int>",
-    "std::unique_ptr<int, std::default_delete<int>>",
-    "std::shared_ptr<int>",
-    "std::map<int, int>",
-    "std::unordered_map<int, int>",
-    "std::function<int(int)>",
-    "std::optional<int>",
-    "std::variant<int, double>",
-    "std::array<int, 4>",
-    "std::deque<int>",
-    "std::list<int>",
-    "std::wstring",
-    "std::u16string",
-]
+# ------------------------------------------------------- G-L1: hai chieu doc lap
+# Mot TU bai toan "chon qua tai" — mangled name cua no la thu duoc kiem bang cach
+# doc; neu hai compiler doc CUNG Itanium thi hai ket qua phai giong het nhau.
+# Co y de nhieu kieu: by-value struct, ref, ptr, mang, template, method.
+CROSS_SRC = r"""
+struct U3 { char a, b, c; };
+struct Big { long long a, b, c; };
+struct Wrap { char pad; U3 v; };
+namespace ns { struct T { int a; int m(int); virtual int v(int); }; }
+int ns::T::m(int x) { return x; }
+int ns::T::v(int x) { return x; }
+int cls(int) { return 1; }
+int cls(Wrap const&) { return 2; }
+long long take_Wrap(int x, Wrap w) { return x + w.v.a; }
+Big make_Big(long long x) { Big b{x, x, x}; return b; }
+int arr4(int (&a)[4]) { return a[0]; }
+template <class T> T tmax(T a, T b) { return a < b ? b : a; }
+int use_tmax(int a, int b) { return tmax<int>(a, b); }
+"""
 
 
-def _mangled_by(clang: str, std: str, extra: list) -> dict:
-    """typename<T>::size() -> symbol cua size(); rong neu khong build duoc."""
-    lines = ["#include <cstdio>", "#include <vector>", "#include <string>",
-             "#include <string_view>", "#include <memory>", "#include <map>",
-             "#include <unordered_map>", "#include <functional>", "#include <optional>",
-             "#include <variant>", "#include <array>", "#include <deque>", "#include <list>"]
-    lines.append("int main(){")
-    for i, t in enumerate(STD_NAMES):
-        lines.append('  printf("%d %%zu\\n", sizeof(%s));' % (i, t))
-    lines.append("  return 0;}")
-    work = Path(tempfile.mkdtemp(prefix="iris-linuxstd-"))
-    src = work / "s.cpp"
-    src.write_text("\n".join(lines), encoding="utf-8")
-    r = subprocess.run([clang, "-target", TARGETS["x64"], "-std=c++20", "-O0", "-S",
-                        "-emit-llvm"] + extra + [str(src), "-o", str(work / "s.ll")],
-                       capture_output=True, text=True)
-    data = {"ok": r.returncode == 0, "err": (r.stderr or "")[:400], "sizes": {}, "ctor": {}}
+def _sh(cmd: str) -> subprocess.CompletedProcess:
+    """Chay lenh shell: tai cho tren Linux, qua WSL tren Windows."""
+    return (local_sh if _is_linux_native() else wsl)(cmd)
+
+
+def have_linux_env() -> bool:
+    return _is_linux_native() or _have_wsl()
+
+
+def _symbols_in(compiler: str, src: str, tag: str) -> set:
+    _sh("cat > /tmp/iris_%s.cpp <<'IRIS_EOF'\n%s\nIRIS_EOF\n" % (tag, src))
+    code, out, _ = 0, "", None
+    r = _sh("cd /tmp && %s -std=c++20 -O0 -c iris_%s.cpp -o iris_%s.o 2>&1 && "
+            "nm --defined-only iris_%s.o | grep ' T ' | sed 's/.* T //' | grep '^_Z'"
+            % (compiler, tag, tag, tag))
     if r.returncode != 0:
-        shutil.rmtree(work, ignore_errors=True)
-        return data
-    ir = (work / "s.ll").read_text(encoding="utf-8")
-    # ten "std::vector<int>" -> mangled chua "St6vectorIiSaIiEE" v.v. Ta khong tu
-    # sinh ten mangled; ta doc ten ma clang da dung tu danh sach define cua module.
-    data["names"] = sorted(set(re.findall(r'@_ZNSt[^"( ]+', ir)))
-    out = subprocess.run([str(work / ("s" + EXE_SUFFIX))], capture_output=True, text=True) \
-        if (work / ("s" + EXE_SUFFIX)).exists() else None
-    shutil.rmtree(work, ignore_errors=True)
-    return data
+        return set()
+    return set(l.strip() for l in (r.stdout or "").splitlines() if l.strip().startswith("_Z"))
 
 
-EXE_SUFFIX = ".exe" if os.name == "nt" else ""
+def cross_check_compilers() -> dict:
+    """g++ va clang++ THAT co doc cung mot symbol khong?"""
+    if not have_linux_env():
+        return {"ok": True, "skipped": "khong co WSL"}
+    a = _symbols_in("g++", CROSS_SRC, "x")
+    b = _symbols_in("clang++", CROSS_SRC, "x")
+    if len(a) < 5 or len(b) < 5:
+        return {"ok": True, "skipped": "khong chay duoc g++/clang++ (thieu compiler hoac header)"}
+    return {"ok": a == b, "count": len(a), "gcc_only": sorted(a - b),
+            "clang_only": sorted(b - a), "symbols": sorted(a)}
 
 
-def bench_std_names() -> dict:
-    """Q: mangled name cua STL co phu thuoc libstdc++ vs libc++ khong?
+# ----------------------------------------------------------- G-L2: mangling std
+# Hai thu, khong duoc lan lon:
+#   (a) chuoi KY TU cua ten mangled std::string — phu thuoc libstdc++ (co nhan
+#       [abi:cxx11]) hay libc++ (khong co), va phu thuoc phien ban libstdc++;
+#   (b) THAM SO khong chi tiet cua std::span — `18446744073709551615` (ULONG_MAX)
+#       la mot tham so khong chuan hoa (thu vien chuan mo phong ABI de giu lai
+#       ABI cu); hai compiler cung thuvien phai cho cung mot so, khac thuvien thi
+#       khac so.
+# Va mot thu PHAI on dinh: vector<int>. Neu ca ba deu "khop" thi phep do khong
+# noi len dieu gi — vi vay main() chi coi la dat khi vector on dinh VA string/span
+# mang dung dau hieu da do (khong phai suy doan).
+STD_PROBE = r"""
+#include <cstdio>
+#include <string>
+#include <vector>
+#include <string_view>
+#include <span>
+#include <memory>
+int cls(std::string const&) { return 2; }
+int cls(std::string_view) { return 3; }
+int cls(std::vector<int> const&) { return 4; }
+int cls(std::span<const int>) { return 5; }
+int cls(std::unique_ptr<int> const&) { return 6; }
+int main() {
+  int arr[1] = {1};
+  printf("cls_string %d\n", cls(std::string("x")));
+  printf("cls_sv %d\n", cls(std::string_view("x")));
+  printf("cls_vec %d\n", cls(std::vector<int>{1}));
+  printf("cls_span %d\n", cls(std::span<const int>(arr)));
+  printf("cls_uptr %d\n", cls(std::unique_ptr<int>(nullptr)));
+  printf("sizeof_string %zu\n", sizeof(std::string));
+  return 0;
+}
+"""
 
-    Ta khong the link chuong trinh Linux tren Windows, nen ta khong chay. Ta
-    chi so TEN ma clang sinh ra khi doi -stdlib. Neu bang nhau, ket luan:
-    Itanium ABI mangled name cua std la THUOC CHUAN, khong phai chi tiet thu vien.
-    """
-    out = {}
-    for tag, extra in (("libstdc++", ["-stdlib=libstdc++"]),
-                       ("libc++", ["-stdlib=libc++"])):
-        out[tag] = _mangled_by(CLANG, tag, extra)
+VEC_SYM = "_Z3clsRKSt6vectorIiSaIiEE"
+
+
+def std_names() -> dict:
+    """Mangled name cua cung mot kieu std, qua tung chieu doc lap (g++, clang++)."""
+    if not have_linux_env():
+        return {"ok": True, "skipped": "khong co WSL"}
+    g = _symbols_in("g++", STD_PROBE, "std")
+    c = _symbols_in("clang++", STD_PROBE, "std")
+    if len(g) < 5 or len(c) < 5:
+        return {"ok": True, "skipped": "khong chay duoc g++/clang++ (thieu header C++)"}
+    out = {"ok": g == c, "gcc": sorted(g), "clang": sorted(c),
+           "vec_stable": VEC_SYM in g and VEC_SYM in c,
+           "has_abi_tag": any("__cxx11" in s for s in g),
+           "span_parameterized": any("Lm18446744073709551615" in s for s in g),
+           # `ok` that su: hai compiler khop VA vector mang dung ten da ghi trong tai lieu.
+           "documented": (g == c) and (VEC_SYM in g)}
     return out
 
 
+# ------------------------------------------------------------- G-L3: vtable
+VTABLE_SRC = r"""
+struct A {
+    int a;
+    A() : a(1) {}
+    virtual ~A();
+    virtual int f(int x) { return x + a; }
+};
+A::~A() {}
+struct B {
+    int b;
+    B() : b(2) {}
+    virtual ~B();
+    virtual int g(int x) { return x + b; }
+};
+B::~B() {}
+struct C : A, B {
+    int c;
+    C() : c(3) {}
+    ~C() override;
+    int f(int x) override { return x + c; }
+    int g(int x) override { return x - c; }
+};
+C::~C() {}
+struct D : A {
+    int d;
+    ~D() override;
+};
+D::~D() {}
+int use(A* p) { return p->f(1); }
+int use(C* p) { return p->g(1); }
+"""
+
+
+def vtable_facts() -> dict:
+    """Doc IR cua vtable/RTTI/thunk. Khong chay binary — chi doc constant."""
+    work = Path(tempfile.mkdtemp(prefix="iris-vt-"))
+    src = work / "v.cpp"
+    src.write_text(VTABLE_SRC, encoding="utf-8")
+    ir = ir_for(src, TARGETS["x64"], work / "v.ll")
+    shutil.rmtree(work, ignore_errors=True)
+
+    def g(pattern: str) -> str:
+        m = re.search(pattern, ir)
+        return m.group(0) if m else ""
+
+    tv_c = g(r"@_ZTV1C = .*")
+    tv_a = g(r"@_ZTV1A = .*")
+    ti_c = g(r"@_ZTI1C = .*")
+    ti_d = g(r"@_ZTI1D = .*")
+    thunk = g(r"define [^\n]*@_ZThn16_N1C1gEi\([^\n]*\n(?:.*\n)*?\}")
+    return {
+        "vtable_a": tv_a,
+        "vtable_c": tv_c,
+        "typeinfo_c": ti_c,
+        "typeinfo_d": ti_d,
+        "thunk": thunk,
+        "two_prefix": "ptr null" in tv_a and "@_ZTI1A" in tv_a,
+        "dtor_pair": "D1Ev" in tv_a and "D0Ev" in tv_a,
+        "secondary": "inttoptr (i64 -16 to ptr)" in tv_c and "_ZThn16_" in tv_c,
+        "vmi": "__vmi_class_type_infoE" in ti_c and "i64 4098" in ti_c,
+        "si": "__si_class_type_infoE" in ti_d,
+        "thunk_adjusts": "-16" in thunk and "getelementptr" in thunk,
+        "cleanup": "@_ZTV1C" in ir and "internal constant" not in tv_c,
+        "linkage": "linkonce_odr" in ir or "constant" in tv_c,
+    }
+
+
+# ------------------------------------------------------------------- main
 def main() -> int:
+    if "--vtable" in sys.argv:
+        f = vtable_facts()
+        for k in ("two_prefix", "dtor_pair", "secondary", "vmi", "si", "thunk_adjusts"):
+            print("%-14s %s" % (k, f[k]))
+        print()
+        for k in ("vtable_a", "vtable_c", "typeinfo_c", "typeinfo_d"):
+            print(f[k])
+        return 0 if all(f[k] for k in ("two_prefix", "dtor_pair", "secondary", "vmi", "si",
+                                       "thunk_adjusts")) else 1
+
     rows = golden()
     print("| Struct | x64 tham so | x64 tra ve | x86 tham so | x86 tra ve |")
     print("|---|---|---|---|---|")
@@ -235,11 +360,40 @@ def main() -> int:
         print("| %s | %s | %s | %s | %s |"
               % (head, r["x64_param"], r["x64_ret"], r["x86_param"], r["x86_ret"]))
     print()
-    print("Symbol (Itanium, hai target khac nhau o ma kieu con tro):")
-    print()
+    print("Symbol Itanium (khong co ma kieu con tro trong 17 hinh dang nay):")
     for r in rows:
-        print("- x64 %s%s%s" % (BT, r["take_sym"]["x64"], BT))
-    return 0
+        same = "giong nhau" if r["take_sym"]["x64"] == r["take_sym"]["x86"] else "KHAC"
+        print("- %s%s%s  (%s o x64 va x86)" % (BT, r["take_sym"]["x64"], BT, same))
+    print()
+
+    cc = cross_check_compilers()
+    if cc.get("skipped"):
+        print("G-L1 g++ vs clang++: bo qua (%s)" % cc["skipped"])
+    else:
+        print("G-L1 g++ vs clang++: %s (%d symbol)" % ("KHOP" if cc["ok"] else "LECH", cc["count"]))
+        for s in cc.get("gcc_only", []):
+            print("     chi g++:    %s" % s)
+        for s in cc.get("clang_only", []):
+            print("     chi clang:  %s" % s)
+    sn = std_names()
+    if sn.get("skipped"):
+        print("G-L2 mangling std: bo qua (%s)" % sn["skipped"])
+    else:
+        print("G-L2 g++ vs clang++ tren std: %s" % ("KHOP" if sn["ok"] else "LECH"))
+        print("     vector on dinh (%s): %s" % (VEC_SYM, sn["vec_stable"]))
+        print("     co nhan [abi:cxx11]: %s" % sn["has_abi_tag"])
+        print("     span mang tham so Lm18446744073709551615: %s" % sn["span_parameterized"])
+    vf = vtable_facts()
+    print("G-L3 vtable: %s" % ("dat" if all(vf[k] for k in ("two_prefix", "dtor_pair",
+                                                             "secondary", "vmi", "si")) else "SAI"))
+    print("     %d/%d hinh dang, %d dong" % (len(rows), len(SHAPES), len(rows)))
+
+    ok = True
+    if not cc.get("ok", True):
+        ok = False
+    if not sn.get("ok", True) or (not sn.get("skipped") and not sn.get("documented")):
+        ok = False
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

@@ -6,7 +6,8 @@
 > Trang này **không** giải thích ABI. Nó chỉ liệt kê **việc phải sửa**. Mỗi dòng có
 > `file:dòng`, có lệnh đo lại, và có tài liệu đặc tả nếu cần đọc chi tiết.
 >
-> Hiện trạng đo ngày 2026-12-12, Vyn `0.6.0` (`dec8e07`), `cl.exe 19.51.36248`, x64 + x86.
+> Hiện trạng đo ngày 2026-12-12, Vyn `0.6.0` (`dec8e07`), `cl.exe 19.51.36248` + `g++ 12.2.0`,
+> x64 + x86, **hai ABI song song**.
 > Hàng nào cũng **tái sinh được** bằng lệnh trong cột cuối — không có con số nào ở đây là
 > chép miệng.
 
@@ -14,7 +15,7 @@
 
 | Lệnh | Kết quả hôm nay | Đường tới xanh |
 |---|---|---|
-| `python theory/abi_fixtures.py` (từ `D:\project\vyn-iris`) | 🔴 `0/30 dong dat` | **A1+A2** bên dưới |
+| `python theory/abi_fixtures.py` (từ `D:\project\vyn-iris`) | 🔴 `0/30 dong dat` (cổng này hôm nay đo nền **host**) | **A1+A2** bên dưới |
 | `python verify.py` dòng `vyn` | ⚪ `Vyn dat 0/30` | cùng một cổng |
 | `python verify.py` dòng `life` | ⚪ `5/5 lỗ hổng còn` | **V1–V4** bên dưới |
 
@@ -65,6 +66,38 @@ Chuỗi này độc lập hoàn toàn với ABI: chỉ cần `vyn-stage0`, khôn
 
 A1+A2 đóng ⇒ L0/L1 mở ⇒ đo chi phí gọi được ([NEXT-STEPS.md](NEXT-STEPS.md) §5 chuỗi M).
 
+## 3b. Linux không phải "làm lại chuỗi A" — nó là chuỗi A **thứ hai**, chạy song song
+
+Từ 2026-12-12 (D2 chốt lại) Linux là ABI thứ hai **song song** với Windows, không phải giai
+đoạn sau. Nghĩa là: mỗi dòng A1/A2/A3 bên trên có **một dòng tương ứng** cho Itanium, và
+đội có thể giao cho **hai người** chạy cùng lúc.
+
+| Dòng | Trên Windows (MSVC) | Trên Linux (Itanium) | Đo bằng |
+|---|---|---|---|
+| A1 | `?take@@YA_JUU1@@@Z` | `_Z7take_U12U1` — `_Z` + **độ dài tên** + tên + mã kiểu | `python theory/abi_linux.py` |
+| A2 | x64: `ptr`/`sret`; x86: `byval` | x64: ≤16 B trong thanh ghi (`i24`,`i40`,`<2 x float>`); x86: **luôn `sret`** | same, `--vtable` |
+| A3 | vtable `??_7` + `??_G` | `_ZTV` có `[null, @_ZTI, D1, D0, …]` — **`_ZTI` bắt buộc** | same |
+
+Bốn điều cần biết trước khi động vào mã, mỗi điều đã làm **tài liệu Iris sai một lần**:
+
+1. **Struct by-value là TÊN, không phải bố cục.** `Big` → `3Big`. Nhánh `ps("H")` ở
+   `emitter.vyn:2081-2084` không "sửa thành `llvm_type`" được — phải dựng tên đầy đủ.
+2. **`long` là 8 byte trên Linux** (`l`), `long long` cũng 8 byte nhưng mã **`x`**. Hai mã
+   cho cùng độ rộng: `int64` phải chọn một, không chọn ngầm.
+3. **x86 Linux trả MỌI struct qua `sret`**, kể cả 1 byte — không có nhánh `EAX:EDX` như x86
+   MSVC. Dùng chung mã cho hai ABI là sai ngay ở đây.
+4. **`U3` (3 byte) đi `i24` trong thanh ghi trên Linux x64**, nhưng `ptr` trên MSVC x64. Một
+   hàm phân loại "chung" sẽ sai im lặng ở đúng hình dạng này.
+
+Đặc tả đầy đủ, có `file:dòng` và bảng `byval`/`sret` từng hình dạng:
+[HANDOFF-G2-G4.md](HANDOFF-G2-G4.md) §5.7, [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §4A,
+[ABI-VTABLE.md](ABI-VTABLE.md) §4, [linux/TYPE-MAP.md](linux/TYPE-MAP.md).
+
+**Đổi lại, Linux có một điểm dễ hơn Windows:** symbol **giống hệt nhau** ở x64 và x86 (17/17
+đo được). Trên Windows, đổi target làm symbol đổi (`PEA` ↔ `PA`) nên một symbol sai lộ ra
+ngay; trên Linux nó **không** lộ. Vì vậy fixture Linux phải so **cả chữ ký IR**, không chỉ
+tên — nếu không, "link được" không có nghĩa là "gọi đúng".
+
 ## 4. Đừng đoán — Iris đã tự sai bốn lần
 
 Khi viết tài liệu này, bốn giả định **suy ra từ đọc spec** đã bị phép đo bác bỏ
@@ -82,11 +115,13 @@ theo dtor của chính kiểu, thiếu đệ quy field — đó là V2). Sửa d
 cd D:\project\vyn-iris
 python theory/abi_fixtures.py            # chuoi A: 0/30 -> 30/30
 python theory/vyn_lifetime_probe.py      # chuoi V: in CAP/OK/CHG cho tung lo hong
-python verify.py                         # toan bo: 10 khang dinh + 2 dong INFO
+python verify.py                         # toan bo: 13 khang dinh + 2 dong INFO
+python theory/abi_linux.py               # Linux: mangling g++ vs clang++, vtable Itanium
 ```
 
 `verify.py` **in `CHG`** khi một lỗ hổng vừa được vá (không chỉ in đỏ), nên bạn không cần
 đọc toàn bộ tài liệu để biết mình có làm sai lệch cái gì không. Nếu nó in `CAN SUA TAI LIEU`
 thì tài liệu Iris đã lạc hậu và cần cập nhật — báo lại, đừng tự sửa `docs/`.
 
-Đặt `IRIS_VYN`, `IRIS_CLANG`, `IRIS_VCVARS_X64|X86` nếu đường dẫn khác mặc định.
+Đặt `IRIS_VYN`, `IRIS_CLANG`, `IRIS_VCVARS_X64|X86`, `IRIS_WSL_DISTRO` nếu đường dẫn/tên
+distro khác mặc định. Không cần WSL nếu bạn đang ở trên Linux: script tự chọn đường.

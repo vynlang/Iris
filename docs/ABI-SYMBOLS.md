@@ -169,6 +169,107 @@ Ba điểm cần nhớ khi đọc bảng:
 - MSVC phân biệt `U` (virtual), `Q` (public non-virtual), `S` (static), `E` (thiscall),
   `A` (ptr64)… — Vyn hôm nay không có khái niệm nào trong số này ở tầng tên.
 
+## 4A. Linux / Itanium: bảng mã hoá **đo thật** (2026-12-12)
+
+Không trích spec. Mỗi dòng dưới đây là một khai báo C++ biên dịch **hai lần** bằng hai bộ
+mã hoá độc lập — `g++ 12.2.0` và `clang++ 21.1.8` — trong WSL `Debian 12`, rồi đọc `nm`.
+Hai compiler cho **cùng một tập symbol** (đó là phép cross-link của Linux, thay cho
+clang↔`cl.exe` của Windows):
+
+```
+G-L1 g++ vs clang++: KHOP (9 symbol)
+```
+
+| Khai báo | Mangled (Itanium) | Ghi chú cho Vyn |
+|---|---|---|
+| `void p_int(int)` | `_Z5p_inti` | `i` = `int32` |
+| `void p_long(long)` | `_Z6p_longl` | **`l` = 8 byte trên Linux (LP64)**; trên MSVC `long` là `J` = 4 byte |
+| `void p_ll(long long)` | `_Z4p_llx` | `x` = 8 byte, **khác mã** với `l` dù cùng độ rộng |
+| `void p_uint(unsigned)` | `_Z7p_uintj` | `j` = `uint32` |
+| `void p_char(char)` | `_Z6p_charc` | `c`; `signed char` → `a`, `unsigned char` → `h` |
+| `void p_short(short)` | `_Z7p_shorts` | `s`; `unsigned short` → `t` |
+| `void p_float(float)` | `_Z7p_floatf` | `f`; `double` → `d`; `long double` → `e` |
+| `void p_bool(bool)` | `_Z6p_boolb` | `b` (MSVC: `_N`) |
+| `void p_wchar(wchar_t)` | `_Z7p_wcharw` | `w` = **4 byte** trên Linux (Windows: 2) |
+| `void p_ptr(int*)` | `_Z5p_ptrPi` | `P` tiền tố |
+| `void p_cptr(int const*)` | `_Z6p_cptrPKi` | `K` = const, **sau** `P`:`PKi` |
+| `void p_pptr(int**)` | `_Z6p_pptrPPi` | `PPi` |
+| `void p_ref(int&)` | `_Z5p_refRi` | `R` = tham chiếu thường |
+| `void p_cref(int const&)` | `_Z6p_crefRKi` | **`RK`** ≠ `R` — MSVC thì `AEB` vs `AEA` |
+| `void p_rref(int&&)` | `_Z6p_rrefOi` | `O` = tham chiếu rvalue (MSVC: `$$Q`) |
+| `void p_voidptr(void*)` | `_Z9p_voidptrPv` | `Pv` |
+| `void p_struct(S)` | `_Z8p_struct1S` | struct toàn cục `S` → **`1S`**: tên, **không** phải bố cục |
+| `void p_big(Big)` | `_Z5p_big3Big` | `Big` → `3Big` (3 ký tự). Không có thông tin kích thước |
+| `void p_ns(ns::U)` | `_Z4p_nsN2ns1UE` | lồng nhau = `N…E`, không có `@@` |
+| `int ns::T::m(int)` | `_ZN2ns1T1mEi` | method **thường** và method **ảo** cùng dạng |
+| `int ns::T::st(int)` (static) | `_ZN2ns1T2stEi` | Itanium **không** đánh dấu static trong tên |
+| `void p_fptr(void(*)(int))` | `_Z6p_fptrPFviE` | con trỏ hàm = `PF…E` |
+| `void p_arr(int(&)[4])` | `_Z5p_arrRA4_i` | `A4_i` = mảng 4 `int`; `&` → `R` |
+| `void p_noargs()` | `_Z8p_noargsv` | không tham số → `v` (MSVC: rỗng) |
+| `T tmax<T>(T,T)`, `T=int` | `_Z4tmaxIiET_S0_S0_` | `I…E` + **kiểu trả về** `T_`; `S0_` là substitution trỏ tới `IiE` (**đối số template**), không phải tới `T` |
+
+**Bẫy template — đo thêm, và lần đầu tài liệu này giải thích sai:** nếu `tmax<int>` được gọi
+với đối số thật là `int` (loại suy), **không** có `IiE` nào trong symbol của hàm gọi:
+
+```
+_Z8use_tmaxii        ; use_tmax(int,int) — goi tmax<int>(a,b); KHONG co "IiE"
+_Z4tmaxIiET_S0_S0_   ; dinh nghia cua chinh template instantiation moi co
+```
+
+Hai symbol khác nhau, chỉ một cái mang đối số template. Nên quy tắc số 7 ở §5 ("template
+specialization") đúng cho **hàm template được đặt tên đầy đủ**, không đúng cho "mọi hàm nhận
+kiểu tham số".
+
+Năm quy tắc rút ra, mỗi quy tắc là một chỗ Vyn hôm nay **sai**:
+
+1. **Không mã hoá kiểu trả về** (trừ template). `_Z8p_struct1S` và `_Z9mk_structv` khác nhau
+   vì **tên**, không vì kiểu trả về. Vyn phát `?make_U1@@YH_J@Z` (có kiểu trả về trong tên,
+   kiểu MSVC) — trên Linux thì đó là một tên **không tồn tại** trong bất kỳ bảng nào.
+2. **Struct by value là TÊN, không phải bố cục.** `Big` → `3Big`. Nghĩa là nhánh
+   `if (is_struct_type) ps("H")` của Vyn (`emitter.vyn:2081-2084`) không thể "sửa thành
+   `llvm_type`": phải dựng **tên đầy đủ** (namespace + `N…E` + độ dài).
+3. **`long` là `l` và 8 byte** trên Linux; trên Windows `J` và 4 byte. Vyn có hai họ kiểu
+   nguyên thuỷ (`docs/windows/TYPE-MAP.md`); với Linux thì `int64` phải chọn `l` **hay** `x`
+   theo khai báo C++ bên kia, không theo độ rộng — vì hai mã khác nhau cho cùng 8 byte.
+4. **`wchar_t` là 4 byte**, không phải 2. Đừng suy từ Windows.
+5. **`R`/`O`/`K`/`P` thứ tự có nghĩa**: `RKi` (const ref) ≠ `Ri`; `PKi` ≠ `Pi`. Ba dạng
+   ref/ptr này Vyn đang gộp làm một (B3) — trên Linux thì gộp là **trùng symbol**, vì cùng
+   tên nhưng khác tham số.
+
+### 4A.1 `std::` — cái gì **ổn định**, cái gì không
+
+Đo bằng `nm` trên object do `g++` sinh, cùng một TU:
+
+```
+_Z3clsRKSt6vectorIiSaIiEE                     std::vector<int> const&
+_Z3clsSt17basic_string_viewIcSt11char_traitsIcEE   std::string_view
+_Z3clsRKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE   std::string const&
+_Z3clsRKSt10unique_ptrIiSt14default_deleteIiEE  std::unique_ptr<int> const&
+_Z3clsSt4spanIKiLm18446744073709551615EE        std::span<int const, ULONG_MAX>
+```
+
+Hai điều **không** phải chi tiết thư viện, và hai điều **là**:
+
+| | Ổn định? | Vì sao |
+|---|---|---|
+| `std::vector<int>` | ✅ cùng một chuỗi ở libstdc++ và libc++ | tên + tham số chuẩn hoá |
+| `std::string_view` | ✅ | C++17, không ABI tag |
+| **`std::string`** | ❌ **không** | có inline namespace `__cxx11` trên libstdc++ (`[abi:cxx11]`), không có trên libc++; libstdc++ **cũ** (trước 5.1) lại khác nữa |
+| **`std::span<int>`** | ❌ **không** | mang **tham số không chuẩn hoá** `Lm18446744073709551615` (`ULONG_MAX`) — chi tiết hiện thực của libstdc++ để giữ ABI cũ; libc++ dùng số khác |
+
+Đây là **cùng kết luận** với Linux layout ở `stdlib/STRING-VEC-ABI.md` §2.9, đo bằng một
+đường khác: `string` phải qua **thunk**, `vector<T>` thì không. Còn `span<T>` thì **phải**:
+tên mangled của nó không ổn định, nên một `span` do Vyn phát sẽ không link với C++ dùng
+libc++.
+
+`theory/abi_linux.py` in hai dòng này khi có WSL:
+
+```
+G-L2 g++ vs clang++ tren std: KHOP
+     co nhan [abi:cxx11]: True
+     span mang tham so Lm18446744073709551615: True
+```
+
 ## 5. Đích cần đạt
 
 **D-S1**: thay `emit_mangled_name`/`emit_mangle_type` bằng một **mangler theo target**
@@ -193,7 +294,9 @@ Không cần cho 7.x: inline namespace, ABI tag, `decltype` trong template arg,
 ## 6. Fixture nghiệm thu
 
 Thứ tự theo **D2: MSVC trước** — baseline đỏ/xanh tính trên `clang -target
-x86_64-pc-windows-msvc`; bảng Itanium (§4) chỉ là tham chiếu cho giai đoạn sau.
+x86_64-pc-windows-msvc`. Từ 2026-12-12, Linux là **ABI thứ hai song song**: bảng Itanium
+không còn "tham chiếu cho giai đoạn sau" mà là **yêu cầu** (§4A), và fixture phải chạy trên
+cả hai từ đầu (D2 vẫn giữ: thứ tự *triển khai* MSVC trước).
 
 Hình dạng symbol đích đã được kiểm chứng độc lập, không cần Vyn: xem
 `theory/abi_msvc_theory.py` và ABI-MAP §8 (`?add@@YAHHH@Z`, `?sum16@@YAHUP16@@@Z`,

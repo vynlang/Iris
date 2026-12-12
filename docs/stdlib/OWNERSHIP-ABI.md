@@ -75,6 +75,26 @@ chính, phải đứng đầu". Đo được thì ngược lại, vì MSVC dùng
 rỗng/khác rỗng theo thứ tự khai báo của nó. Nếu Vyn đặt con trỏ ở word 0 cho `Box<T, D>` thì
 mọi lần chuyển nhượng đều gọi sai hàm.
 
+**Linux bất đồng với Windows — đo 2026-12-12 (libstdc++ 12.2, WSL Debian, `g++ -std=c++20`):**
+
+    x64 libstdc++: unique_ptr<int>             8 B  align 8
+    x64 libstdc++: unique_ptr<int, D4>        16 B  align 8   con trỏ ở offset 8, không phải 0
+    x64 libstdc++: shared_ptr<int>            16 B
+    x64 libstdc++: weak_ptr<int>              16 B
+
+`std::unique_ptr<int>` (deleter mặc định `default_delete`, **rỗng**) chỉ **8 B** — libstdc++ nén
+deleter rỗng đi hẳn. Trên MSVC cùng kiểu là **cùng 8 B** (bảng trên), nên `Box<T>` vẫn bitcast
+được trên cả hai. Nhưng `Box<T, D>` khi `D` **có trạng thái** (ví dụ một functor mang `char tag`):
+MSVC 16 B với deleter ở word 0; libstdc++ 16 B với **con trỏ ở offset 8**, tức con trỏ đứng
+**sau** deleter ở cả hai — chỉ khác chỗ MSVC đặt deleter ở word 0 còn libstdc++ để nó ở
+một offset phụ thuộc `D`. Nghĩa là **thứ tự** giống nhau, nhưng **offset không được suy ra từ
+kích thước `D`** — đây là chi tiết hiện thực của `compressed_pair`.
+
+Hệ quả cho S11: `Box<T>` (deleter rỗng) là **một bố cục cho mọi target**. `Box<T, D>` với `D`
+có trạng thái **không** bitcast được xuyên ABI — phải qua thunk hoặc chỉ nhận con trỏ hàm
+(`void(*)(T*)`, kích thước con trỏ, cùng offset trên cả hai). Cụ thể hoá: **`Box<T, D>` chỉ hứa
+interop khi `D` là con trỏ hàm**; mọi `D` khác là "chỉ dùng trong Vyn".
+
 ### 2.2 Chuyển nhượng bằng bitcast — chạy thật
 
 Probe `adopt`: cấp `C* raw = new C{7}` phía C++, đóng gói vào `struct Box1 { C* p; }`, bitcast

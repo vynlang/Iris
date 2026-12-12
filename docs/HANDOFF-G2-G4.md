@@ -239,6 +239,62 @@ một hàm `emit_call_arg`.
 
 Chỉ cần: `byval(...) align <alignof>` cho tham số, `sret` như x64. Không cần tách slot.
 
+### 5.7 Linux (Itanium) — **nhánh riêng, không phải biến thể của §5**
+
+Bảng vàng Linux ở [ABI-MAP.md](ABI-MAP.md) §2.5 (`python theory/abi_linux.py`). Bốn câu,
+không phải ba, vì x86 Linux **không** giống x86 MSVC:
+
+**x64 Linux — tham số.** Tổng kích thước ≤ 16 B thì đưa vào **số nguyên** theo độ rộng
+1/2/4/8/…/16, không có `byval`; **trừ** khi struct chỉ chứa một scalar đã đúng kiểu
+(`float`, `double`, `i8`…`i64`) thì giữ đúng kiểu đó. `U3` → `i24` (không phải `ptr`!),
+`C5` → `i40`, `U12` → `i64, i32` (hai tham số). > 16 B → `byval(%struct.X) align 8`.
+
+**x64 Linux — trả về.** ≤ 16 B → cùng kiểu đã tách: `i8`…`i64`, `i24`, `i40`, `float`,
+`double`, hoặc **struct literal** `{ i64, i32 }` cho 12/16 B. > 16 B → `void` +
+`sret align 8`. Struct rỗng → `void`.
+
+**x64 Linux — lớp SSE (đo thêm, ngoài 17 mẫu).** Struct **toàn** float/double dùng
+`<2 x float>` / `{ double, double }` / `float, double`; struct có cả `int` thì gộp lại
+thành `i64`:
+
+| C++ | tham số (x64) | trả về (x64) |
+|---|---|---|
+| `F1 { float a; }` | `float` | `float` |
+| `F2 { float a, b; }` | **`<2 x float>`** | `<2 x float>` |
+| `D2 { double a, b; }` | `double, double` | `{ double, double }` |
+| `FD { float a; double b; }` | `float, double` | `{ float, double }` |
+| `FI { float a; int b; }` | `i64` | `i64` |
+
+Nghĩa là: **không** có chuyện "Linux thì luôn i64" — dòng `F2` là `<2 x float>`, và Vyn
+phải phát đúng kiểu vector đó, không phải `i64` rồi bitcast. Số học dấu phẩy động đi qua
+thanh ghi `xmm`, khác hẳn MSVC x64 (nơi `{float}` đi trong `ecx` — HANDOFF §3).
+
+**x86 Linux — tham số.** Gần như **luôn** `byval(%struct.X) align 4`; ngoại lệ là struct
+bọc đúng **một** scalar (`int` → `i32`, `float` → `float`, `long long` → `i64`,
+`double` → `double`) thì đi trong thanh ghi, và `U8ii { int32 a, b; }` → `i32, i32`.
+Còn `F2 { float, float }` → `float, float`; xem ghi chú cuối §5.7.
+
+**x86 Linux — trả về.** **Mọi** struct → `sret align 4`, kể cả 1 byte và kể cả struct rỗng.
+Không có nhánh "≤ 8 B thì trả trong `EAX:EDX`" như x86 MSVC. Đây là chỗ **không được**
+dùng chung mã với §5.6.
+
+Ba điều tuyệt đối không được làm khi implement:
+
+1. **Đừng dùng chung hàm phân loại với MSVC.** `U3` là `ptr` (MSVC x64) nhưng `i24`
+   (Linux x64); `U1` trả `AL` (MSVC x86) nhưng `sret` (Linux x86). Một hàm "chung có
+   `if target == …`" sẽ sớm có nhánh sai; hai hàm, hai bảng, hai bộ fixture.
+2. **Đừng mangle theo bố cục.** Itanium dùng **tên** (`3Big`), không dùng `H`/`U`/`?A`.
+   Xem [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §4A — 26 dòng đo thật, cả `long` = `l` 8 byte.
+3. **Đừng suy từ `sizeof`.** Linux x64 dùng **tổng ≤ 16 B**, không phải "1/2/4/8 chính
+   xác"; MSVC x64 mới dùng đúng luỹ thừa hai.
+
+**x86 Linux — biến thể float.** `F2 { float, float }` trên x86 Linux truyền thành **hai**
+tham số `float, float` (không `byval`), nhưng trả về vẫn `sret`. Nghĩa là nhánh "một
+scalar thì trong thanh ghi" của x86 Linux **không** chỉ đúng cho struct một field — `F2`
+cũng được tách. Điều này **chưa** có trong bảng vàng 17 mẫu; cần thêm vào
+`SHAPES` của `theory/abi_sweep.py` (một dòng) trước khi implement.
+
+
 ## 6. Cạm bẫy (mỗi cái đã từng làm sai kết quả đo)
 
 | Cạm bẫy | Sự thật đo được |
@@ -250,6 +306,16 @@ Chỉ cần: `byval(...) align <alignof>` cho tham số, `sret` như x64. Không
 | "tên struct chỉ cần `U`+tên" | Phải đảo thứ tự namespace và có `@` kết thúc |
 | "sửa declaration là đủ" | Call site phải khớp; LLVM không bắt lỗi này |
 | "x86 giống x64 nhưng 32-bit" | x86 dùng `byval` cho gần như mọi struct |
+
+Cạm bẫy **riêng của Linux** — bốn cái dưới đây đã làm sai tài liệu này một lần rồi:
+
+| Cạm bẫy | Sự thật đo được |
+|---|---|
+| "Itanium giống MSVC ở tầng IR" | `U3` → `ptr` (MSVC) nhưng `i24` (Linux); `U1` → `AL` (MSVC x86) nhưng `sret` (Linux x86) |
+| "struct nhỏ thì đi thanh ghi" | Chỉ đúng **x64**. x86 Linux `sret` cho **mọi** struct trả về, kể cả 1 B |
+| "Linux mangled name = thêm `_Z`" | `_Z` + **độ dài** + tên + kiểu; struct by-value = **tên** (`3Big`), không dùng `H`/`U`; `long` = `l` 8 B |
+| "mô phỏng libstdc++ là đủ" | `std::string` mang `__cxx11` trong symbol, `std::span` mang `Lm18446744073709551615` — cả hai **phụ thuộc thư viện chuẩn**, phải đo (ABI-SYMBOLS §4A.1) |
+| "x64 và x86 Linux khác symbol" | **17/17 giống nhau**: trên Linux, đổi target không làm lộ symbol sai |
 
 ## 7. Việc mở và việc phụ thuộc
 

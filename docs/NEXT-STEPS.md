@@ -27,6 +27,8 @@ Nếu bạn chỉ có năm phút và phải biết **sửa chỗ nào**, đây l
 | 5 | thiếu đoạn callconv `A` sau `Y` → không bao giờ trùng symbol clang | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §3 B2 | same | đội Vyn |
 | 6 | `T&`/`const T&`/`T*` dùng chung một mã → overload link nhầm | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §3 B3 | A1 | đội Vyn |
 | 7 | `this.e.~T()` là **lỗi cú pháp** | [stdlib/NONTRIVIAL-ELEM-ABI.md](stdlib/NONTRIVIAL-ELEM-ABI.md) §2.2 | `verify.py` dòng `life` | đội Vyn |
+| 8 | **trên Linux**: mangle sai sang hệ MSVC (`H`/`U`/`?A`) — không link được với bất kỳ C++ nào | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §4A | `python theory/abi_linux.py` | đội Vyn, song song với dòng 3+5 |
+| 9 | **trên Linux**: `byval`/`sret` theo luật MSVC — x86 Linux **luôn** `sret`, x64 Linux ≤16 B trong thanh ghi | [HANDOFF-G2-G4.md](HANDOFF-G2-G4.md) §5.7 | `python theory/abi_linux.py` | đội Vyn, song song với dòng 4 |
 
 `0/30 dong dat` của `theory/abi_fixtures.py` hôm nay = **dòng 3+4+5**. Tách ra thì không
 đúng: dòng 3 sinh ra 15/30, dòng 4 sinh ra 15/30 còn lại, và dòng 5 nằm trong cả 30 symbol.
@@ -41,7 +43,7 @@ ba điểm, mỗi điểm ghi rõ bên dưới: S cần V (§3), M cần A (§4)
 | Chuỗi | Vì ai | Đóng cái gì | Bước |
 |---|---|---|---|
 | **V** — vòng đời giá trị | lập trình viên Vyn, cả khi **không** dùng C++ | crash `0xC0000374` + rò rỉ | V1 → V2 → V3 → V4 |
-| **A** — ABI / mangling | FFI sang C++ | L0/L1/L2 | A1 → A2 → A3 → A4 |
+| **A** — ABI / mangling | FFI sang C++ | L0/L1/L2 trên **hai** ABI | A1 → A2 → A3 → A4 (**MSVC**) ∥ A5 → A6 → A7 (**Itanium**) |
 | **S** — thư viện chuẩn | API của std Vyn | `vector<T>` không trivial, `Map`/`Deque` | S1 → S2 |
 | **M** — đo chi phí | phát biểu "rẻ hơn Rust/Zig" | lời hứa chưa kiểm được | M1 → M2 |
 
@@ -86,13 +88,36 @@ fixture **một** lần thay vì hai.
 | **A2** | `byval`/`sret`/phân loại aggregate, x64 **và** x86 (G4) | same §5 | 🔴 |
 | **A3** | `T*`/`T&`/`const` có mã riêng (G3); `_ZTV`→`??_7` + slot dtor `??_G` (G5) | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §5, [ABI-VTABLE.md](ABI-VTABLE.md) §2 | 🔴 |
 | **A4** | đa kế thừa đa hình: vptr phụ + adjustor thunk (G6) | [ABI-MAP.md](ABI-MAP.md) §2.2 | 🔴 |
+| **A5** | **hai backend mangler, chọn theo target, không theo host** (D-S1): Itanium `_Z<len><ten><ma>` + substitution | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §4A, §5 | 🔴 |
+| **A6** | **phân loại aggregate riêng cho Itanium** (x64: ≤16 B trong thanh ghi, `i24`/`i40`/`<2 x float>`/`coerce`; x86: **luôn** `sret`) | [HANDOFF-G2-G4.md](HANDOFF-G2-G4.md) §5.7, [linux/TYPE-MAP.md](linux/TYPE-MAP.md) | 🔴 |
+| **A7** | **`_ZTI`/`_ZTS`** + vtable hai slot đầu + **hai** slot dtor (D1/D2 & D0) + bảng phụ `_ZThn16_` | [ABI-VTABLE.md](ABI-VTABLE.md) §4 | 🔴 |
 
 **A1+A2 phải làm cùng một đợt** — sửa một cái thì chương trình vẫn không link/chạy, nên
 không nghiệm thu riêng được; chúng chia sẻ đúng một hàm phân loại aggregate.
 
-**A1+A2 đóng ⇒ L0 và L1 mở.** A3+A4 đóng ⇒ L2. L3 (RTTI) là **quyết định D3 của dự án
-chính**, không phải việc của đội — và A3 đóng thì L2 **không cần** RTTI (đã kiểm bằng probe
-`vtable`).
+**A1+A2 đóng ⇒ L0 và L1 mở trên Windows.** A3+A4 đóng ⇒ L2 trên Windows. L3 (RTTI) là
+**quyết định D3 của dự án chính**, không phải việc của đội — và A3 đóng thì L2 **không cần**
+RTTI trên Windows (đã kiểm bằng probe `vtable`).
+
+**Linux là ABI thứ hai song song — không phải "làm lại A1/A2 sau".** A5/A6/A7 là công việc
+**ngang hàng** với A1/A2, chạy **song song** được:
+
+| Trên Windows | Việc tương ứng trên Linux | Dùng chung gì |
+|---|---|---|
+| A1 — mangle MSVC | **A5** — backend Itanium | cùng khung `emit_mangled_name`, khác backend |
+| A2 — `byval`/`sret` x64/x86 MSVC | **A6** — phân loại Itanium | cùng điểm gọi, **khác bảng** (đừng chung hàm) |
+| A3/G5 — vtable `??_7` + `??_G` | **A7** — vtable `_ZTV` + `_ZTI` + D1/D0 | cùng `emit_vtables`, khác hình dạng |
+| A4/G6 — adjustor thunk | **A7** — thunk `_ZThn16_` | cùng thứ tự slot |
+
+Hệ quả cho kế hoạch: **không** được hứa "L1 xong" chỉ bằng dòng A1+A2. Tiêu chí nghiệm thu
+phải nói rõ **nền**: `abi_fixtures.py` đạt `30/30` **trên cả hai** nền, hoặc ghi rõ "chỉ
+Windows". Và vì Linux x64/x86 có **cùng một symbol**, một fixture Linux xanh trên x64
+**không** chứng minh gì cho x86 — cả hai phải chạy.
+
+**A3 và D3 dính nhau trên Linux.** `_ZTI` là slot 1 của `_ZTV` và **bắt buộc** kể cả khi
+không ai gọi `typeid`; MSVC có `-fno-rtti` cho bảng trần, Itanium **không** có tương đương
+([ABI-VTABLE.md](ABI-VTABLE.md) §4.1). Nên trên Linux, L2 cần A7, và A7 cần một quyết định
+D3 — kể cả khi quyết định đó là "typeinfo tối thiểu, không `dynamic_cast`".
 
 **Cổng:** [`theory/abi_fixtures.py`](../theory/abi_fixtures.py) — hôm nay `0/30 dong dat`.
 Khi in `30/30 dong dat` thì A1+A2 xong. Script thoát mã 1 khi còn dòng đỏ nên cắm thẳng CI
@@ -138,12 +163,14 @@ duy nhất có thể **bác bỏ** phát biểu trung tâm của Iris.
 | Máy có MSVC + clang | đội chạy `verify.py` | cần cho `crosslink`/`stl_parity` |
 | Ảnh chụp cây mới hơn | Iris | mọi số liệu hiện từ `dec8e07`; đo lại khi cây đổi |
 
-D3 **không** chặn bước nào đến hết A3. Nó chỉ chặn L3 và M2.
+D3 **không** chặn bước nào đến hết A3 trên **Windows**; nó chỉ chặn L3 và M2 ở đó. Trên
+**Linux** thì khác: A7 (vtable) cần một quyết định D3 — dù chỉ là "typeinfo tối thiểu" —
+vì `_ZTI` là slot 1 của `_ZTV` và không bỏ được ([ABI-VTABLE.md](ABI-VTABLE.md) §4.1).
 
 ## 7. Cổng tự kiểm: cái nào đỏ nghĩa là gì
 
-`python verify.py` — 10 khẳng định + 2 dòng INFO. **Không dòng INFO nào chặn**, vì chúng đo
-Vyn hôm nay, không phải tuyên bố của tài liệu:
+`python verify.py` — **13 khẳng định** (10 MSVC + 3 Linux) + 2 dòng INFO. **Không dòng INFO
+nào chặn**, vì chúng đo Vyn hôm nay, không phải tuyên bố của tài liệu:
 
 | Dòng | Đỏ/`GAP` nghĩa là | Sửa ở đâu |
 |---|---|---|
@@ -151,6 +178,9 @@ Vyn hôm nay, không phải tuyên bố của tài liệu:
 | `doc_table` | bảng trong HANDOFF lệch số đo **hoặc** toolchain đổi | xem lại trước khi triển khai A1/A2 |
 | `crosslink` | clang và `cl.exe` bất đồng → không được dùng bảng vàng | đừng triển khai cho tới khi khớp |
 | `elem_life` | số C++ trong NONTRIVIAL §4–§5 sai trên máy bạn | đặc tả S1 sai |
+| `linux_golden` | bảng vàng Itanium (17 hình dạng, x64+x86) không đo lại được | toolchain clang thiếu target Linux, hoặc bug trong `abi_linux.py` |
+| `linux_mangle` | `g++` và `clang++` **bất đồng** trên Itanium, hoặc `vector` mất tên đã ghi | đừng implement A5 cho tới khi khớp |
+| `linux_doc` | bảng Linux trong ABI-MAP §2.5 lệch số đo | sinh lại 17 dòng từ `abi_linux.golden()` |
 | **INFO** `vyn` | `abi_fixtures.py` chưa 30/30 | chuỗi A |
 | **INFO** `life` | còn lỗ hổng vòng đời | chuỗi V |
 
@@ -162,8 +192,10 @@ kết luận là "đã chứng minh": [VERIFY.md](VERIFY.md) §6.
 `.github/workflows/verify.yml` có **hai job** (`windows`, `linux`), **đã chạy thật và cả hai xanh** ([run 48936528275](https://github.com/vynlang/Iris/actions/runs/48936528275)); trigger `push` **vẫn tắt** (chỉ `workflow_dispatch`). Bật khi và
 chỉ khi **cả hai**:
 
-1. `python verify.py` xanh **10/10** (hôm nay đã vậy, trên máy này **và** trên CI hai nền);
-2. `theory/abi_fixtures.py` đạt **30/30** — tức A1+A2 đóng và L1 chạy được.
+1. `python verify.py` xanh hết khẳng định kiểm được trên **cả hai** nền (local: **13/13**;
+   runner Linux: 3 khẳng định Linux xanh, 10 dòng MSVC là `n/a` — không phải đỏ);
+2. `theory/abi_fixtures.py` đạt **30/30** trên **cả Windows và Linux** — tức A1+A2 **và**
+   A5+A6 đóng. Chỉ 30/30 trên Windows là chưa đủ để bật CI hai nền.
 
 Trước điều kiện 2, mỗi push sẽ đỏ vì lý do đã biết; CI đỏ thường xuyên dạy người đọc bỏ qua
 màu đỏ, tệ hơn không có CI. Cách bật: [VERIFY.md](VERIFY.md) §7.
@@ -193,8 +225,11 @@ màu đỏ, tệ hơn không có CI. Cách bật: [VERIFY.md](VERIFY.md) §7.
 ## 11. Tái lập
 
     cd D:\project\vyn-iris
-    python verify.py                        # 10 khang dinh + 2 dong INFO
+    python verify.py                        # 13 khang dinh + 2 dong INFO
     python theory/vyn_lifetime_probe.py     # trang thai chuoi V (5 dong)
     python theory/abi_fixtures.py           # cong nghiem thu chuoi A (0/30 hom nay)
+    python theory/abi_linux.py              # mangling that: g++ vs clang++ (G-L1/G-L2)
+    python theory/abi_linux.py --vtable     # hinh dang vtable Itanium (G-L3)
 
-Đặt `IRIS_VYN=<vyn-stage0.exe>`, `IRIS_CLANG`, `IRIS_VCVARS_X64|X86` nếu đường dẫn khác.
+Đặt `IRIS_VYN=<vyn-stage0.exe>`, `IRIS_CLANG`, `IRIS_VCVARS_X64|X86`, `IRIS_WSL_DISTRO` nếu
+đường dẫn/tên distro khác.

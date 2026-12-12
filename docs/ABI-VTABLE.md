@@ -12,6 +12,14 @@
 > `theory/abi_msvc_theory.py` (ABI-MAP §8): bảng `??_7Shape@@6B@` = `[slot 0, ??_G…]`,
 > không offset-to-top, không typeinfo, vptr ở field 0 — C++ gọi ảo vào code của ta và
 > nhận đúng 42. Nghĩa là L2 **không cần** RTTI; chỉ L3 (do dự án chính quyết) mới cần.
+>
+> **Linux là ABI thứ hai, song song (2026-12-12).** §4 đo **toàn bộ** Itanium trên Linux
+> thật (WSL Debian, `clang++ 21.1.8`): `_ZTV` có `[null, @_ZTI, D1, D0, slot…]`,
+> `_ZTI`/`_ZTS` **luôn có** khi có dtor ảo và là **kiểu cụ thể** theo hệ thống kế thừa
+> (`__class_type_info` / `__si_class_type_info` / `__vmi_class_type_info`), đa kế thừa sinh
+> bảng thứ hai với offset-to-top `inttoptr (-16)` và thunk `_ZThn16_…`. Hệ quả: trên Linux
+> **L2 không thể tránh typeinfo** — khác MSVC, nơi `-fno-rtti` cho bảng trần. Đó là lý do
+> **D3 đến sớm hơn trên Linux**.
 
 ## 1. Hiện trạng
 
@@ -121,7 +129,128 @@ qua biên.
    campaign, không phải một patch codegen.
 3. **RTTI (L3)** — quyết định sau khi L2 có fixture xanh.
 
-## 4. Fixture nghiệm thu
+## 4. Linux / Itanium: đo **thật**, không suy luận
+
+Nguồn: `theory/abi_linux.py` (mục `vtable`), chạy `clang++ 21.1.8 -target
+x86_64-unknown-linux-gnu -S -emit-llvm` trên WSL `Debian 12`; IR nguyên văn dưới đây là
+output máy, không phải trích spec. Ba class dùng để đo: `A`, `B` (mỗi class một `int` +
+`virtual ~` + một hàm ảo), `C : A, B` override cả hai, `D : A` không override gì.
+
+### 4.1 Bảng một base — **năm** slot, không phải ba
+
+```llvm
+@_ZTV1A = constant { [5 x ptr] } { [5 x ptr] [
+  ptr null,              ; (1) offset-to-top = 0
+  ptr @_ZTI1A,           ; (2) typeinfo
+  ptr @_ZN1AD2Ev,        ; (3) dtor "base object" D2  ← chiếm slot như một hàm ảo
+  ptr @_ZN1AD0Ev,        ; (4) dtor "deleting" D0
+  ptr @_ZN1A1fEi ] }     ; (5) hàm ảo đầu tiên
+```
+
+Ba điều bản trước của trang này **đoán sai** (nay đã sửa bằng số đo):
+
+| Bản trước viết | Đo ra |
+|---|---|
+| slot 0 hàm, slot 1 dtor, slot 2 dtor | **hai** slot dtor (D1/D2 **và** D0), rồi mới đến hàm ảo |
+| `[offset-to-top, typeinfo]` là "hai slot đầu" | đúng, nhưng đó là **index 0 và 1**, và dtor là **index 2–3** |
+| `_ZTI` chỉ cần cho `typeid`/`dynamic_cast` (L3) | **sai**: `_ZTI1A` **luôn** được phát khi class có dtor ảo, và nằm ở index 1 |
+
+Vì vậy **trên Linux L2 không thể "không RTTI"**: bảng *phải* trỏ tới một `_ZTI` thật, nếu
+không thì bất kỳ `dynamic_cast`/`typeid`/bắt exception nào của C++ đọc index 1 sẽ nhận con
+trỏ rác. MSVC có `-fno-rtti` cho bảng trần; Itanium **không** có tương đương.
+
+### 4.2 Dtor slot: D2 hay D1 — và khi nào dùng cái nào
+
+Base `A` có bảng `[null, TI, D2, D0, f]`: slot "complete object destructor" là **D2** ở đây
+vì A không có base ảo — nhưng với `D : A` bảng của D lại là
+`[null, TI, D2 của A, D0 của D, f của A]`: slot D1 **kế thừa** dtor của base (đúng: gọi
+`delete (A*)d` phải chạy `A::~A` rồi `operator delete`), còn slot D0 là **của D**.
+
+Quy tắc rút ra: **slot dtor thứ nhất phải là D1 của class nếu nó override dtor, ngược lại
+là D1/D2 của base nơi định nghĩa nó**; slot thứ hai **luôn** là D0 của class đang sở hữu
+bảng. Vyn hôm nay phát **một** slot, trỏ `?1Shape…` (dtor thường một tham số) — sai cả số
+lượng lẫn biến thể.
+
+### 4.3 Đa kế thừa: bảng thứ hai, offset-to-top âm, thunk `_ZThn16_`
+
+`C : A, B` với `A` ở offset 0 và `B` ở offset **16** (vptr 8 + `int a` 4 + pad 4):
+
+```llvm
+@_ZTV1C = constant { [6 x ptr], [5 x ptr] } {
+  [6 x ptr] [ ptr null, ptr @_ZTI1C,
+              ptr @_ZN1CD2Ev, ptr @_ZN1CD0Ev, ptr @_ZN1C1fEi, ptr @_ZN1C1gEi ],
+  [5 x ptr] [ ptr inttoptr (i64 -16 to ptr),      ; offset-to-top = -16
+              ptr @_ZTI1C,
+              ptr @_ZThn16_N1CD1Ev,               ; thunk: this -= 16, rồi gọi D1
+              ptr @_ZThn16_N1CD0Ev,
+              ptr @_ZThn16_N1C1gEi ] }
+```
+
+- **offset-to-top là số byte âm**, không phải "chỉ số từ". Bản trước ghi `-56`/`-8` như
+  "word" — đo lại thì đơn vị là **byte** và giá trị phụ thuộc layout (ở đây −16).
+- Bảng thứ hai dùng **D1** (không phải D2) cho slot dtor đầu — vì nó là "base object
+  destructor" của `C` khi nhìn qua `B*`.
+- Thunk có tên `_ZThn16_N1C…`: `Th` + `n` + offset (dạng `n16_`, âm thì `n16_` với dấu
+  trong mã) + `_` + symbol đích. Có cả thunk cho dtor, không chỉ cho hàm thường.
+- `_ZTI1C` là **`__vmi_class_type_info`** (không phải `__class_type_info`):
+  `{ ptr, ptr, i32 0, i32 2, ptr @_ZTI1A, i64 2, ptr @_ZTI1B, i64 4098 }` — hai base, mỗi
+  base là `(offset << 8) | cờ`, `2` = offset 0 + public non-virtual, `4098` = `16 << 8` + 2.
+  Nghĩa là RTTI Itanium **mã hoá cả offset của từng base**, không chỉ tên.
+
+### 4.4 Kế thừa đơn: `__si_class_type_info`, có con trỏ tới base
+
+`D : A` cho `_ZTI1D = { ptr, ptr @_ZTS1D, ptr @_ZTI1A }` — kiểu **ba** trường, khác kiểu
+hai trường của class không base. Ba hình dạng `_ZTI` là ba `constant` **khác kích thước**:
+
+| Hệ thống kế thừa | Loại `_ZTI` | Dạng |
+|---|---|---|
+| không base | `__class_type_info` | `{ ptr, ptr }` |
+| một base không ảo | `__si_class_type_info` | `{ ptr, ptr, ptr }` |
+| nhiều base / base ảo | `__vmi_class_type_info` | `{ ptr, ptr, i32, i32, (ptr, i64)… }` |
+
+Sinh `_ZTI` "đại khái" là **không** đủ: C++ đọc nó theo `vtable[-1]` rồi `dynamic_cast`
+theo đúng `kind` + `base_count`. Sai kích thước = đọc rác.
+
+### 4.4b Ba biến thể dtor, và cái nào **thật sự** được phát ra
+
+Itanium định nghĩa ba biến thể: **D0** (deleting), **D1** (complete object),
+**D2** (base object). Đo trên Linux thật thì trình biên dịch **không** phát cả ba:
+
+- `A` (không kế thừa gì): chỉ có `_ZN1AD2Ev` và `_ZN1AD0Ev`. **Không có D1** — vì với class
+  không base ảo, D1 và D2 là cùng một việc, và bảng của `A` trỏ thẳng D2.
+- `D : A`: có `_ZN1DD2Ev`, `_ZN1DD0Ev` (**không** có D1) — và bảng của `D` trỏ
+  `A::D2` cho slot dtor đầu (kế thừa, đúng: `delete (A*)d` chạy `~A` rồi `operator delete`).
+- `C : A, B` (đa kế thừa): bảng **thứ hai** trỏ thunk `_ZThn16_N1CD1Ev` — một thunk **D1**
+  mà symbol đích của nó **không tồn tại** trong cùng module (thân thunk rỗng, bị inline
+  hết). Nghĩa là: **tên thunk không suy ra được tên hàm đích** — phải sinh đúng cặp.
+
+Đây là chỗ dễ sai nhất khi hiện thực: viết "luôn phát D0+D1+D2" là phát thừa symbol so với
+clang, và viết "slot đầu luôn là D1" là sai với class không base ảo.
+### 4.5 Hệ quả cho Vyn — xếp lại thứ tự trên Linux
+
+| Việc | MSVC | Linux |
+|---|---|---|
+| bảng phẳng, một base, có gọi ảo | L2, **không** cần RTTI | L2, **cần** `_ZTI` + `_ZTS` (index 1) |
+| dtor slot | một slot `??_G` (2 tham số) | **hai** slot D1/D2 + D0 |
+| đa kế thừa | COL + adjustor, L2 | bảng phụ + `_ZThnN_` + `__vmi_class_type_info`, L2 |
+| `linkonce_odr` + comdat | cần | cần |
+
+Nên trên Linux, **A3 (vtable) và D3 (RTTI) không tách được**: không có `typeinfo` thì bảng
+không hợp lệ với bất kỳ trình biên dịch C++ nào. Đây là điều chỉ đo mới thấy — đọc spec
+Itanium thì thấy "typeinfo ở slot 1" nhưng không thấy rằng nó **bắt buộc ngay cả khi bạn
+không dùng `typeid`**.
+
+### 4.6 Chưa đo (nói rõ để không ai trích quá)
+
+- `_ZTC`/`_ZTT` (construction vtable / VTT) với **base ảo** — chưa có fixture, chưa đo.
+- thunk `_ZTv` (virtual-base adjustor) — chưa đo, chỉ suy từ spec, nên **không** ghi số.
+- ABI `-fno-rtti` của GCC trên Itanium: GCC **có** cờ này, nhưng bảng vẫn giữ `_ZTI` trỏ
+  tới typeinfo rút gọn; chưa đo hành vi của nó, nên trang này **không** dựa vào cờ đó.
+
+Tái lập: `python theory/abi_linux.py` (bảng gọi hàm) và khối `vtable` trong cùng script cho
+IR nguyên văn. Đặt `IRIS_WSL_DISTRO` nếu distro khác `Debian`.
+
+## 5. Fixture nghiệm thu
 
 | Fixture | Kiểm gì |
 |---|---|

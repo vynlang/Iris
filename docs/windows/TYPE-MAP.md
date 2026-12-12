@@ -8,6 +8,11 @@
 > (`--target=i686-pc-windows-msvc` / `x86_64-pc-windows-msvc`) để đối chiếu độc lập;
 > (3) `vyn-stage0.exe` (`0.5.0`) cho mã Vyn phát ra. Lệnh tái lập ở §6.
 >
+> **Bản đối xứng cho Linux (LP64 + Itanium):** [../linux/TYPE-MAP.md](../linux/TYPE-MAP.md).
+> Từ 2026-12-12 hai nền là **hai ABI song song** (D2 mới, [../ABI-MAP.md](../ABI-MAP.md) §4).
+> Bảng dưới chỉ đúng cho Windows: `long` 8 B trên Linux, `wchar_t` 4 B, `int64` có **hai** mã
+> (`l` hoặc `x`) — đừng chép bảng này sang Linux.
+>
 > **Quy ước chốt (2026-12-07):** `uint8/int8 … uint64/int64` là kiểu **nguyên thuỷ của Vyn**
 > (bit chính xác); mọi kiểu còn lại (`int`, `long`, `long long`, `size`, `iptr`…) là kiểu
 > **thuần C**, độ rộng lấy theo `--target` — giống clang, **không khoá cứng**.

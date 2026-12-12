@@ -30,6 +30,10 @@ Bốn mức tương thích — mỗi mức là một tập fixture, không phả
 | **L2** | Gọi hàm ảo xuyên biên (vtable hai chiều), không RTTI | `abi_vtable_*` |
 | **L3** | RTTI, `dynamic_cast`, bắt exception qua biên | `abi_rtti_*` |
 
+Trên Windows, L2 **không** cần RTTI (`-fno-rtti` cho vftable trần). Trên Linux, L2 **cần**
+`_ZTI`/`_ZTS` vì `_ZTV` có typeinfo ở slot 1 và C++ đọc nó (ABI-VTABLE §4.1) — nên với
+Linux, L2 và L3 dính nhau.
+
 Hôm nay: **L0 chưa đạt** — symbol hàm C++ không trùng với clang/MSVC (G1), nên
 ngay cả `int32 add(int32, int32)` cũng không link được với C++. Thứ duy nhất link được
 là `extern "C"`, tức là **ABI C**, không phải L0. L1/L2/L3 cũng chưa — xem §3.
@@ -41,7 +45,7 @@ là `extern "C"`, tức là **ABI C**, không phải L0. L1/L2/L3 cũng chưa �
 | 1 | Layout kiểu & struct | ⚠️ khớp cho struct thuần; đa kế thừa đa hình **sai** | §2.1 |
 | 2 | Symbol / name mangling | ❌ lai Itanium–MSVC, tự trùng symbol | [ABI-SYMBOLS.md](ABI-SYMBOLS.md), [windows/TYPE-MAP.md](windows/TYPE-MAP.md), [windows/FINDINGS-v0.6.0.md](windows/FINDINGS-v0.6.0.md) |
 | 3 | Vtable / RTTI | ❌ chỉ giống *tên*, không RTTI, không thunk | [ABI-VTABLE.md](ABI-VTABLE.md) |
-| 4 | Calling convention | ❌ aggregate by-value/return không qua `byval`/`sret` | §2.3 |
+| 4 | Calling convention | ❌ aggregate by-value/return không qua `byval`/`sret` | §2.3, **Linux §2.5** |
 | 5 | Exception / unwind | ❌ không `noexcept`, không bảng unwind | `spec/deferred.md` §2.3 |
 | 6 | Chi phí gọi | 🚧 chưa đo được vì 2–4 chưa xong | [ABI-CALL-COST.md](ABI-CALL-COST.md) |
 | 7 | Bố cục kiểu thư viện chuẩn (`string`, `vector<T>`) | 🟢 đặc tả + kiểm tự động (`theory/stl_parity.py` 54/54) | [stdlib/STRING-VEC-ABI.md](stdlib/STRING-VEC-ABI.md) |
@@ -109,6 +113,52 @@ dạng của cả hai ABI. Nhưng symbol vẫn mang kiểu MSVC trong khi tên b
 (G1), và không encode `const`. Trên x64 cả hai ABI đều truyền `this` ở
 `RCX`/`RDI` nên đây không phải nguồn lệch — lệch nằm ở symbol và vtable.
 
+### 2.5 Linux (Itanium): bảng truyền/trả **đo thật**
+
+Nguồn: `python theory/abi_linux.py` — cùng 17 hình dạng struct ở
+[HANDOFF-G2-G4.md](HANDOFF-G2-G4.md) §2, nhưng target `x86_64-unknown-linux-gnu` và
+`i686-unknown-linux-gnu`. Đây là **yêu cầu**, không phải tham chiếu (D2 mới).
+
+| Struct | x64 tham số | x64 trả về | x86 tham số | x86 trả về |
+|---|---|---|---|---|
+| `U1 { char a; }` | `i8` | `i8` | byval align 4 | **`sret`** |
+| `U2c { char a, b; }` | `i16` | `i16` | byval align 4 | **`sret`** |
+| `U2s { short a; }` | `i16` | `i16` | byval align 4 | **`sret`** |
+| `U3 { char a, b, c; }` | `i24` | `i24` | byval align 4 | **`sret`** |
+| `U4i { int a; }` | `i32` | `i32` | `i32` | **`sret`** |
+| `U4f { float a; }` | `float` | `float` | `float` | **`sret`** |
+| `U5 { int a; char b; }` | `i64` | `i64` | byval align 4 | **`sret`** |
+| `U8ii { int a, b; }` | `i64` | `i64` | `i32` ×2 | **`sret`** |
+| `U8ll { long long a; }` | `i64` | `i64` | `i64` | **`sret`** |
+| `U8d { double a; }` | `double` | `double` | `double` | **`sret`** |
+| `U8mix { int a; char b, c; }` | `i64` | `i64` | byval align 4 | **`sret`** |
+| `U12 { int a, b, c; }` | `i32/i64` ×2 | `coerce{i64,i32}` | `i32` ×3 | **`sret`** |
+| `U16 { long long a, b; }` | `i64` ×2 | `coerce{i64,i64}` | `i64` ×2 | **`sret`** |
+| `U24 { long long a, b, c; }` | byval align 8 | `sret` | byval align 4 | **`sret`** |
+| `E {}` | — | `void` | — | **`sret`** |
+| `C5 { char c[5]; }` | `i40` | `i40` | byval align 4 | **`sret`** |
+| `A3 { int v[3]; }` | `i32/i64` ×2 | `coerce{i64,i32}` | byval align 4 | **`sret`** |
+
+Bốn khác biệt so với MSVC mà Vyn **không thể** suy ra từ một bảng duy nhất:
+
+1. **`U3` = `i24` trong thanh ghi**, không phải `ptr`. MSVC x64 đẩy `U3` ra `ptr`
+   (3 byte không vừa "≤ 8 B chia hết cho 4"). Nếu Vyn dùng chung một hàm phân loại thì
+   **một trong hai target sai** — và sai theo kiểu im lặng (đọc thanh ghi thay vì bộ nhớ).
+2. **x86 Linux: `sret` cho MỌI struct trả về**, kể cả 1 byte. MSVC x86 trả `U1` trong
+   `AL`. Đây là khác biệt **lớn nhất** giữa hai ABI ở tầng IR.
+3. **x86 Linux: struct 1/2/3 byte truyền `byval`**, không phải trong thanh ghi — nhưng
+   `U4i`/`U8ll`/`U8d` (vừa một scalar) lại **được** truyền trong thanh ghi. Quy tắc không
+   phải "nhỏ thì trong thanh ghi".
+4. **`U12`/`U16` trả `coerce{i64,i32}`**: hai giá trị trả về, không phải một `i96`/`i128`.
+   LLVM biểu diễn bằng struct literal `{ i64, i32 }`, và Vyn phải phát đúng dạng đó.
+
+### 2.6 Linux: symbol **giống hệt** nhau ở x64 và x86
+
+Chạy cùng bảng trên cả hai target: **17/17 symbol y hệt** (`_Z8take_U123U12` v.v.). Khác
+MSVC, nơi mã con trỏ khác nhau giữa x64 (`PEA`) và x86. Nghĩa là trên Linux, một symbol
+sai **không** lộ ra khi đổi target — nó chỉ lộ khi link với C++ thật. Đó là lý do
+`abi_fixtures.py` phải so **cả** chữ ký IR, không chỉ tên.
+
 ## 3. Bảng nợ
 
 Mức: **S0** = FFI không thể chạy; **S1** = link được nhưng gọi sai/hỏng lúc chạy;
@@ -141,8 +191,8 @@ x64/x86, cạm bẫy, thứ tự commit và tiêu chí nghiệm thu. Hai mục n
 | Mã | Quyết định | Trạng thái |
 |---|---|---|
 | **D1** | ABI **danh nghĩa** của Vyn là ABI của nền tảng đích: Itanium trên POSIX, MSVC trên Windows. Không có ABI "Vyn" riêng. | ✅ chốt |
-| **D2** | **MSVC trước.** Đối chiếu chính là `clang -target x86_64-pc-windows-msvc`; Itanium làm sau nhưng fixture phải chạy trên cả hai từ đầu. | ✅ chốt (2026-12-07) |
-| **D3** | RTTI/L3 có mở trong 7.x hay không do **dự án chính** quyết định. Iris không tự quyết; tới khi có quyết định, L3 nằm ngoài phạm vi và vtable chỉ cần đủ cho **gọi ảo** (L2). | ⏳ chờ chủ dự án |
+| **D2** | **MSVC trước** về *thứ tự triển khai*; **Linux là ABI thứ hai song song**, không phải giai đoạn sau. Fixture phải chạy trên **cả hai** từ đầu, và bảng Itanium là **yêu cầu** (§2.5, §9), không phải tham chiếu. Cập nhật 2026-12-12: bỏ câu "Itanium để sau". | ✅ chốt lại |
+| **D3** | RTTI/L3 có mở trong 7.x hay không do **dự án chính** quyết định. Iris không tự quyết; tới khi có quyết định, L3 nằm ngoài phạm vi và vtable chỉ cần đủ cho **gọi ảo** (L2). **Trên Linux, D3 chặn sớm hơn**: `_ZTI` là slot 1 của `_ZTV` và **bắt buộc** ngay cả khi không dùng `typeid` (ABI-VTABLE §4.1). | ⏳ chờ chủ dự án |
 | **D4** | `extern "C"` là ABI **C**, không phải C++; nó không chịu ảnh hưởng của D1 và không được đổi tên. | ✅ chốt |
 
 D1/D4 là hệ quả trực tiếp của `spec/deferred.md` §2.3, không phải lựa chọn mới.
@@ -150,10 +200,11 @@ D1/D4 là hệ quả trực tiếp của `spec/deferred.md` §2.3, không phải
 D2 đảo thứ tự so với bản đề xuất trước: MSVC x64 có quy tắc truyền/trả aggregate đơn giản
 nhất (≤ 8 B trong thanh ghi, > 8 B qua con trỏ, trả > 8 B qua `sret`) và không có
 offset-to-top/RTTI trong vtable — tức là **ít bề mặt phải sửa trước khi có kết quả chạy
-được**. Itanium còn phải giải quyết RTTI/vtable chuẩn ngay từ L2, nên để sau.
-
-Hệ quả cần ghi vào mọi mục G1–G10: cột "đối chiếu" mặc định là target MSVC; các dòng
-Itanium chỉ còn là tham chiếu cho giai đoạn sau.
+được**. Nhưng (đo lại 2026-12-12) "đơn giản hơn" **không** có nghĩa "Linux làm sau":
+Linux có vài quy tắc **dễ hơn** MSVC (U3 3 byte đi trong `i24`, không phải `ptr`; không có
+x86 `byval` + `sret` chồng nhau), và có vài quy tắc **khó hơn** (typeinfo bắt buộc, `_ZTI`
+ba hình dạng, thunk `_ZThn16_`). Hai ABI là hai bộ quy tắc **song song**, không phải
+"một cái rồi cái kia".
 
 ## 5. Điều kiện đóng nợ
 
@@ -227,7 +278,54 @@ Kết luận rút ra được từ đây:
 ABI của MSVC thật, chứ không phải một biến thể chỉ clang hiểu — đã chạy **hai chiều,
 cả x64 và x86** (16 hình dạng, tự động bằng `theory/abi_crosslink.py`).
 
-Tái lập **tất cả** bằng một lệnh: `python verify.py` — nó đo lại bảng vàng, so bảng trong
-[HANDOFF-G2-G4.md](HANDOFF-G2-G4.md) §2 với số đo mới, chạy cross-link, 5 probe và parity
-STL, rồi ghi `verify.json` kèm phiên bản toolchain. Quy trình và giới hạn:
+Tái lập **tất cả** bằng một lệnh: `python verify.py` — nó đo lại bảng vàng MSVC, so bảng
+trong [HANDOFF-G2-G4.md](HANDOFF-G2-G4.md) §2 với số đo mới, chạy cross-link, 5 probe MSVC,
+parity STL, **và cả bốn khẳng định Linux** (`linux_std`, `linux_golden`, `linux_mangle`,
+`linux_doc`), rồi ghi `verify.json` kèm phiên bản toolchain. Quy trình và giới hạn:
 [VERIFY.md](VERIFY.md).
+
+## 10. Linux: cái gì **không** còn là "của Linux", cái gì **là**
+
+Vì D2 mới nói "song song", cần một dòng kẻ: hai ABI chia sẻ gì, và khác gì. Nếu không có
+dòng kẻ này, đội phát triển sẽ viết một hàm phân loại aggregate "chung" và nó sẽ sai ở
+đúng nơi khó thấy nhất.
+
+| Thứ | Giống nhau ở MSVC và Itanium | Khác nhau |
+|---|---|---|
+| bố cục struct thuần | ✅ cùng field order, cùng padding cho 17 hình dạng | `long` 4 B vs 8 B; `wchar_t` 2 vs 4 |
+| `vptr` ở field 0 | ✅ | — |
+| `this` là tham số 0 | ✅ | không khác trên x64/x86 |
+| kiểu struct **byte-identical** | `string_view`, `span<T>`, `vector<T>` | `string` (cùng 32 B, khác chỗ `cap`) |
+| truyền/trả aggregate | ❌ | x64: `U3` = `ptr` (MSVC) vs `i24` (Linux); x86: MSVC trả `U1` trong `AL`, Linux `sret` |
+| symbol | ❌ | mọi thứ; và **Linux: x64 == x86**, MSVC: `PEA` ≠ `PA` |
+| vtable | ❌ | Linux có 2 slot đầu + `_ZTI` **bắt buộc**; MSVC COL nằm *trước* bảng |
+| dtor slot | ❌ | 1 slot `??_G` (2 tham số) vs **2 slot** D1/D2 + D0 |
+
+Quy tắc thực dụng cho `ivyc`: **kiểu bố cục là "một spec", còn mọi thứ ở biên là "hai
+thunk"** (S11, `stdlib/STRING-VEC-ABI.md`). Hàm phân loại aggregate (`byval`/`sret`/
+coerce) **thuộc về biên**, không phải spec — nó phải có hai nhánh, không phải một bảng
+chung có điều kiện.
+
+## 9. Linux / Itanium: cùng cách kiểm, khác chỗ tựa
+
+Câu hỏi ở §8 đổi target: *nếu phát ra IR đúng hình dạng Itanium thì C++ thật trên Linux có
+gọi được không?* Linux **không có** `cl.exe` để làm trọng tài, nên chỗ tựa khác:
+
+| Probe | Cách kiểm | Kết quả |
+|---|---|---|
+| `abi_linux` (17 hình dạng) | `clang++ -target {x86_64,i686}-unknown-linux-gnu`, bảng ở §2.5 | ✅ sinh được, dùng làm bảng vàng |
+| `G-L1` hai bộ mã hoá | `g++ 12.2.0` và `clang++ 21.1.8` (WSL Debian) cùng đọc một TU → so `nm` | ✅ **khớp 9/9 symbol** |
+| `G-L2` mangling `std` | cùng hai compiler, TU có `string`/`string_view`/`vector`/`span`/`unique_ptr` | ✅ khớp; `string` có `__cxx11`, `span` có `Lm18446744073709551615` |
+| `linux_std` | chạy C++ thật, in `sizeof`/`cap`/SSO/tăng trưởng | ✅ `sizeof=32 cap@2 sso=15 grow=30/60` |
+| vtable / RTTI | đọc IR của `_ZTV`/`_ZTI`/thunk (§ABI-VTABLE 4) | ✅ đo được, ghi trong tài liệu con |
+| callee **Vyn** trên Linux | chưa có: `abi_fixtures.py` cần `byval`/`sret` (G4) trước | ⛔ chưa |
+
+Điểm khác biệt về **phương pháp**, không phải về kết luận: trên Windows, "clang nói vậy"
+được xác nhận bằng `cl.exe` thật (hai hiện thực độc lập của *cùng* ABI MSVC). Trên Linux,
+"clang nói vậy" được xác nhận bằng **g++ thật** — hai hiện thực độc lập của *cùng* Itanium.
+Đó là lý do dòng `G-L1` ở trên quan trọng: nó là phép thay thế hợp lệ cho cross-link MSVC,
+không phải một phép kiểm yếu hơn.
+
+Chạy: `python theory/abi_linux.py` (cần WSL `Debian`, hoặc chạy trực tiếp trên Linux; đặt
+`IRIS_WSL_DISTRO` nếu tên distro khác). Trên CI, job `linux` chạy script này trên
+`ubuntu-latest` — cùng script, không có nhánh riêng cho CI.

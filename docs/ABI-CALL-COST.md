@@ -181,3 +181,32 @@ disassembly của `step_fn`.
 | Protocol v0 (T0/T1/T5–T8) | ✅ `theory/call_cost.py`, kết quả §6 |
 | Protocol v1 (T2/T4) | 🚧 chờ G2/G4 |
 | Protocol v2 (T1/T3 ảo) | 🚧 chờ L2 |
+| Protocol v0 trên Linux | ⬜ chưa chạy — xem §9 |
+
+## 9. Linux: phép đo có đổi kết luận không?
+
+Câu hỏi đúng để hỏi trước khi bỏ công đo lại trên Linux không phải "số có khác không" mà
+"**vì sao** số có thể khác". Ba lý do, mỗi lý do có một phép kiểm rẻ hơn đo `rdtsc`:
+
+| Nguồn khác biệt | Có làm thay đổi `chain_ratio(T2)` không | Kiểm bằng |
+|---|---|---|
+| `byval`/`sret` cho `Pair` 16 B | **Có** — Linux x64 trả `U16` bằng `coerce{i64,i64}` (2 thanh ghi); MSVC x64 cũng trả 16 B trong `RAX:RDX`, nhưng `U12` thì Linux `coerce{i64,i32}` còn MSVC x86 rơi về `sret` — lệch nằm ở dòng có kích thước lẻ | `theory/abi_linux.py` §ABI-MAP 2.5 |
+| gọi ảo (T1) | **Có** — Linux thêm hai slot đầu; lời gọi vẫn là một `load` + một `call`, nên **chi phí/lời gọi không đổi**, nhưng bảng to hơn ⇒ hụt cache | đếm slot trong `theory/abi_linux.py --vtable` |
+| `extern "C"` (T4–T8) | **Không** — ABI C giống nhau trên cả hai (D4) | spec; không đo lại |
+
+Kết luận trước khi đo: **phép so T2 với T5 trên Linux là cùng một câu hỏi như trên
+Windows** — nó nói về `callconv`, không nói về biên ngôn ngữ. Nhưng con số `T0` tuyệt đối
+**không** dùng lại được: ABI C của x86_64 SysV đặt tham số khác MSVC x64, nên `N1 − T0`
+của Windows không chuyển thẳng.
+
+Nếu chạy Protocol v0 trên Linux (sau khi G2/G4 đóng — Protocol v1), luật công bằng §2 thêm
+hai mục:
+
+6. **Ghi libc/ABI**: `glibc` phiên bản, `libstdc++` phiên bản, `-D_GLIBCXX_USE_CXX11_ABI=1`
+   (mặc định; **không** trộn với 0 trong cùng bin — hai `std::string` khác ABI);
+7. **Ghi mangling**: nếu treatment C++ dùng `std::string` qua biên, symbol của nó phụ thuộc
+   `[abi:cxx11]` (ABI-SYMBOLS §4A.1), nên mọi treatment phải cùng một cờ đó.
+
+Điểm đáng chú ý cho tuyên bố "rẻ hơn Rust/Zig": trên Linux, bản thân C++ **cũng** không có
+shim — shim `extern "C"` của T5/T6 là *do người viết binding thêm vào*, không do ABI. Đó
+là lý do §6 kết luận chi phí nằm ở **shim**, và kết luận đó **không** phụ thuộc ABI nền.

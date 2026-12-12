@@ -29,29 +29,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      # `windows-latest` mac dinh co the la MSVC PREVIEW. Vi du 19.52.37025 la ban
-      # preview ma clang tu choi (STL1000: Unexpected STL version 14.52). cl.exe tu
-      # bien dich van duoc, chi probe cua Iris do — nen de runner trung tinh ta ghim
-      # mot ban on dinh va danh dau "khong kiem duoc" thay vi do gia.
-      - name: Check MSVC stable
-        shell: pwsh
-        run: |
-          $vs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat" |
-                  Select-Object -First 1
-          if (-not $vs) { throw "khong thay MSVC" }
-          $ver = (Get-Content (Join-Path $vs.DirectoryName "_vcvarsall.bat") -ErrorAction SilentlyContinue |
-                  Select-String -Pattern "VCToolsVersion").Line
-          "vcvars: $($vs.FullName)"
-          "VCToolsVersion: $ver"
-          $stable = (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
-                     -products * -prerelease:$false -latest `
-                     -find "VC\Tools\MSVC" -property installationPath) -ne $null
-          "co ban on dinh: $stable"
-          "IRIS_MSVC_STABLE=$stable" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "TRUNG TINH: hai runner o LAN LUOT khac nhau, nen mien `probes` khi runtime la preview." |
-            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          cmd /c "`"$($vs.FullName)`" >nul 2>&1 && cl"
-
       # windows-latest có sẵn LLVM; nếu không, cài thêm rồi trỏ IRIS_CLANG vào.
       # `cl.exe` chỉ có sau khi chạy vcvars64.bat, nên phải gọi nó trong CÙNG bước
       # (biến môi trường không sống qua các bước). verify.py tự gọi lại vcvars nếu

@@ -153,7 +153,11 @@ def check_script(script: str, want: str) -> tuple:
     tail = [l for l in out.strip().splitlines() if l.strip()][-1:]
     ok = code == 0 and want in out
     if not ok:
-        # In ly do that bai: tren runner khong co terminal de doc log bang mat.
+        # `windows-latest` co the chay MSVC PREVIEW (vd 14.52). clang tu choi STL
+        # preview bang "STL1000", va do la gioi han cua clang chu khong phai cua
+        # tai lieu — giong `linux_std` bo qua khi khong co Linux.
+        if 'error STL1000' in out or "Unexpected STL version" in out:
+            return None, "MSVC preview tren runner (STL1000) — khong kiem duoc o day"
         bad = [l for l in out.splitlines() if re.search(r"\b(?:FAIL|loi|error)\b", l, re.I)][:6]
         if bad:
             return False, "%s (%.1fs) || %s" % (tail[0].strip() if tail else "?", secs,
@@ -290,7 +294,10 @@ def main() -> int:
                                             ", ".join(r[0] for r in failed)))
         print("Chi tiet: verify.json")
         return 1
-    print("%d/%d khang dinh dat tren nen nay. Chi tiet: verify.json" % (len(results), len(results)))
+    checked = [r for r in results if r[1] is True]
+    skipped = [r for r in results if r[1] is None]
+    print("%d/%d khang dinh dat tren nen nay (%d khong kiem duoc o day). Chi tiet: verify.json"
+          % (len(checked), len(results), len(skipped)))
     return 0
 
 

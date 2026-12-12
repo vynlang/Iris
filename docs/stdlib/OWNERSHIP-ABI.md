@@ -15,6 +15,11 @@
 
 ## Luật đặt tên: mượn tên STL **chỉ khi** bitcast được
 
+> **Gốc của luật này là bản chất ngôn ngữ, không phải sở thích.** Vyn (tên cũ **Ivy**) là
+> **C++ superset an toàn hơn**: giữ **tên** và **cách dùng** của C++, được phép **thêm ràng
+> buộc**, và mã C++ phải **copy-paste được vào `unverified`**. Vì vậy tên Rust không có chỗ
+> đứng ở đây — kể cả khi khái niệm tương đương.
+
 Vyn dùng lại tên kiểu của STL ở đúng chỗ nó **thay thế được** kiểu STL đó:
 
 | Nguyên tắc | Hệ quả |
@@ -225,6 +230,12 @@ Vì nó tự biết cách giải phóng: hàm `release` của Vyn đọc control
 > cơ chế an toàn bộ nhớ chạy thật — xem [OLYMPIA_PLAN.md](https://github.com/vynlang/vyn/blob/main/OLYMPIA_PLAN.md)
 > §6.4: *"chưa có thread, nên đây là may mắn tạm thời, không phải bằng chứng an toàn"*.
 > `arc_ptr` chỉ là **hệ quả** của quyết định đó, không phải một bước riêng.
+>
+> Hình dạng API đã rõ vì nó **không phải quyết định mới**: cùng tên, cùng cách dùng C++
+> (`thread`, `mutex`, `lock_guard`, `condition_variable`), thêm ràng buộc ở chỗ C++ để người
+> viết tự chịu; và mã C++ đua nhau **vẫn copy-paste được** — nhưng vào `unverified`, nơi ngữ
+> nghĩa là **của C++** (race = UB), không phải "an toàn". Điều đó chỉ viết được khi O3 tách
+> `unsafe` khỏi `unverified`.
 
 Vyn 0.7 chưa có `thread`/`spawn`, nên chưa có `arc_ptr` trong hợp đồng. Đây là quyết định có
 lý do, không phải bỏ quên.

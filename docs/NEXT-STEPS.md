@@ -130,6 +130,10 @@ nhớ sai chỉ lộ dưới tranh chấp thật, mà Vyn 0.7 chưa có `spawn`.
 2. test hai luồng `clone`/`drop` dưới TSan, **kèm biến thể cố ý sai** (đếm thường) mà TSan phải bắt;
 3. bố cục 8+8 + thứ tự bộ nhớ được chốt thành bảng có số đo.
 
+Đường **copy-paste** của thread C++ là `unverified` (O3), không phải `unsafe`: `unverified` tắt
+kiểm borrow nhưng **không** cấp quyền thao tác thô. Ngữ nghĩa ở đó là **của C++** — race vẫn là
+UB, không phải "an toàn" — nên nó không thay được TSan, chỉ cho mã cũ chạy.
+
 Chi tiết: [stdlib/OWNERSHIP-ABI.md](stdlib/OWNERSHIP-ABI.md) §3.4.
 
 **Cổng:** [`theory/abi_fixtures.py`](../theory/abi_fixtures.py) — hôm nay `0/30 dong dat`.

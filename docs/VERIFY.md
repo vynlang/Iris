@@ -78,8 +78,9 @@ Khi thêm một khẳng định:
 `theory/abi_crosslink.py` tự dò `vcvars*.bat` trong `C:\Program Files[ (x86)]` và
 `D:\Program Files[ (x86)]`; nếu `cl` đã sẵn trên PATH (ví dụ runner CI) thì dùng luôn.
 
-Nếu `cl.exe` không có: `crosslink` và `stl_parity` FAIL, các check còn lại vẫn chạy. Đó là
-FAIL thật, không phải lỗi của bạn — thiếu MSVC thì không kết luận được gì về ABI MSVC.
+Nếu `cl.exe` không có: `crosslink` và `stl_parity` ghi `n/a (không kiểm được ở đây)` trên nền
+không có MSVC (vd runner Linux), còn trên Windows mà thiếu MSVC thì là FAIL thật — thiếu MSVC
+thì không kết luận được gì về ABI MSVC.
 
 ## 6. Điều kiện để coi một kết luận là "đã chứng minh"
 
@@ -91,10 +92,38 @@ FAIL thật, không phải lỗi của bạn — thiếu MSVC thì không kết 
 
 Thiếu một trong ba, kết luận đó chỉ là ghi chú, không phải bằng chứng.
 
-## 7. CI: đã dựng, **chưa bật**
+## 7. CI: đã chạy thật trên hai nền, **chưa bật trigger**
 
-`.github/workflows/verify.yml` tồn tại nhưng chỉ có `workflow_dispatch` — không có trigger
+`.github/workflows/verify.yml` có **hai** job: `windows` (MSVC + clang) và `linux`
+(`g++ 13`/`clang 21` của `ubuntu-latest`). Hiện chỉ có `workflow_dispatch` — không có trigger
 `push`/`pull_request`, nên nó chỉ chạy khi bấm tay. Đây là lựa chọn có chủ ý: Iris chưa xong.
+
+**Đã chạy thật** (run `48936528275`, 2026-12-12) trên nhánh `ci/linux-and-next-steps`:
+
+| Job | Kết quả | Ghi chú |
+|---|---|---|
+| `windows` | 🟢 xanh | `9/10 khẳng định đạt (1 không kiểm được ở đây)` — `probes` bị bỏ qua vì runner chạy MSVC **preview** 14.52, xem dưới |
+| `linux` | 🟢 xanh | `2/10 khẳng định đạt (8 không kiểm được ở đây)` — 8 khẳng định kia cần `cl.exe`; `linux_std` **xanh**: `sizeof=32 cap@2 sso=15 grow=30/60` |
+
+Đó là **lần đo độc lập đầu tiên** khẳng định §2.9 của `stdlib/STRING-VEC-ABI.md`: trên
+libstdc++ thật của Ubuntu runner (không phải WSL của máy Iris), `string` vẫn `cap`@16, SSO 15,
+tăng trưởng 2×. Cổng `Gate — khang dinh Linux phai xanh` đòi `linux_std` phải `true`; nó FAIL
+nếu ai đó sửa bảng trong tài liệu mà không sửa phép đo.
+
+Ba lỗi mà CI **bắt được** (đã sửa, ghi lại vì chúng là bằng chứng CI có ích):
+
+1. `linux_std` gọi `wsl` vô điều kiện ⇒ trên Linux thật thì "không đo được". Nay
+   `theory/linux_std.py` chọn đường: chạy tại chỗ trên Linux, qua WSL trên Windows.
+2. `toolchain` đòi cả `cl.exe` trên mọi nền ⇒ Linux luôn đỏ. Nay chỉ đòi `clang++` (mọi nền)
+   + `cl.exe` (Windows).
+3. Một khối trong `fingerprint()` sort hai *generator* — máy Iris không chạy nhánh đó (nó thấy
+   `cl` trên PATH), runner thì có. Đây là lỗi thật, và nó chỉ hiện trên máy khác.
+
+**MSVC preview trên runner.** `windows-latest` hôm nay cài MSVC `14.52.37025` (preview);
+`clang` từ chối STL đó bằng `error STL1000: Unexpected STL version`. `cl.exe` tự biên dịch vẫn
+được — chỉ probe của Iris đỏ. Vì vậy khi output có `STL1000`, `verify.py` ghi khẳng định đó là
+`n/a (không kiểm được ở đây)` thay vì `FAIL`: môi trường runner đổi theo ngày, và biến nó thành
+màu đỏ sẽ dạy người đọc bỏ qua màu đỏ. Mọi khẳng định khác vẫn chạy đủ trên runner đó.
 
 Bật khi và chỉ khi **cả hai** điều kiện đúng:
 
@@ -110,5 +139,5 @@ Cách bật: thêm vào khối `on:` của workflow
   push: { branches: [main] }
 ```
 
-rồi (tuỳ chọn) đặt nhánh bảo vệ yêu cầu check `verify / windows`. Bước `vyn fixtures` đã có
-sẵn, đang comment ở cuối tệp — bỏ comment cùng lúc với việc bật trigger.
+rồi (tuỳ chọn) đặt nhánh bảo vệ yêu cầu check `verify / windows` **và** `verify / linux`. Bước
+`vyn fixtures` đã có sẵn, đang comment ở cuối tệp — bỏ comment cùng lúc với việc bật trigger.

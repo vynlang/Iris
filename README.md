@@ -62,8 +62,13 @@ Không tin bảng trong tài liệu? `doc_table` đọc chính bảng đó rồi
 `clang++` trên máy bạn; `crosslink` kiểm xem clang có khớp `cl.exe` thật không. Lệch chỗ nào
 in đúng ô đó. Chi tiết và giới hạn: [docs/VERIFY.md](docs/VERIFY.md).
 
-Workflow CI đã dựng (`.github/workflows/verify.yml`) nhưng **chưa bật**: chỉ có
-`workflow_dispatch`. Bật sau khi Iris xong — điều kiện ghi ở [VERIFY.md](docs/VERIFY.md) §7.
+Workflow CI (`.github/workflows/verify.yml`) có **hai** job — `windows` (MSVC + clang) và
+`linux` (g++/clang của `ubuntu-latest`) — và **đã chạy thật, cả hai xanh** ([run
+48936528275](https://github.com/vynlang/Iris/actions/runs/48936528275)): Linux xác nhận độc lập
+`libstdc++ x86_64: sizeof=32 cap@2 sso=15 grow=30/60`, tức bảng §2.9 của
+[STRING-VEC-ABI.md](docs/stdlib/STRING-VEC-ABI.md) không chỉ đúng trên máy Iris. Trigger `push`
+vẫn **tắt** (chỉ `workflow_dispatch`) cho tới khi Iris xong — điều kiện ở
+[VERIFY.md](docs/VERIFY.md) §7.
 
 ## Bốn mức tương thích
 

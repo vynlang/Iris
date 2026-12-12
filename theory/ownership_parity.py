@@ -2,9 +2,9 @@
 """Kiem chung hop dong so huu: unique_ptr/shared_ptr cua Vyn co bit-tuong thich voi
 std::unique_ptr/std::shared_ptr cua MSVC khong, va cai gi phai dung khi khong the.
 
-Vyn dung lai TEN cua STL (khong muon ten Rust: khong co Box/Rc/Arc). Trung ten
-Khong co nghia trung bo cuc: unique_ptr<T> bitcast duoc (do o day),
-shared_ptr<T> thi khong (O5).
+Vyn muon TEN cua STL CHI KHI bitcast duoc: unique_ptr<T> (do o day).
+Kieu so huu dem tham chieu co ten rieng (rc_ptr/arc_ptr), khong bitcast
+std::shared_ptr (O5) — nen ten khong hua bo cuc.
 
 Moi dong in ra la mot con so do duoc tu cl.exe (/MD, x86 + x64), roi duoc doi
 chieu voi ky vong trong KY_VONG. Khong co khang dinh nao trong
@@ -80,7 +80,7 @@ int main() {
         std::printf("poly_dtor|%ld\n", g_dtor);
     }
 
-    {   // shared_ptr: control block rieng => khong the bitcast shared_ptr cua Vyn
+    {   // shared_ptr: control block rieng => khong the bitcast arc_ptr cua Vyn
         g_new = 0;
         std::shared_ptr<C> s(new C{2});
         std::printf("shared_alloc_split|%ld\n", g_new);

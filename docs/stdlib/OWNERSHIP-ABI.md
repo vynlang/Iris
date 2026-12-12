@@ -18,9 +18,18 @@
 > **Gốc của luật này là bản chất ngôn ngữ, không phải sở thích.** Vyn giữ **tên** và **cách
 > dùng** của C++ (80–90% cú pháp lấy trực tiếp từ C++), thêm ràng buộc ở chỗ C++ để ngỏ — nhưng
 > **không** phải superset chạy nguyên. Cách nói chính xác, theo chính README của Vyn: *"nếu C3
-> là modern C, thì Vyn là modern C++"* — quen, **không** drop-in. Mã C++ chuyển sang được **từng
-> phần**, và phần nào vào cửa nào là tuỳ mã: vướng kiểm tra borrow → `unverified`; cần thao tác
-> thô → `unsafe`; còn lại **phải sửa**. Vì vậy tên Rust không có chỗ đứng ở đây.
+> là modern C, thì Vyn là modern C++"* — quen, **không** drop-in.
+>
+> **Đừng nhầm với Safe C / Safe C++** ([safe-c-project/safe-c](https://github.com/safe-c-project/safe-c)).
+> Dự án đó giữ **nguyên ngôn ngữ**, thêm một chế độ kiểm tra (`-fsafe-c`/`-fsafe-cxx`), thoát
+> bằng `__unsafe`, và **ABI tương thích** với C/C++: file vẫn là C/C++ chuẩn, compiler khác bỏ
+> qua attribute. Vyn **không** như vậy — nó là **ngôn ngữ mới cùng họ**, có ABI riêng, và
+> `unverified`/`unsafe` **không** biến mã C++ thành mã Vyn hợp lệ. Thời còn tên **Ivy** mới có
+> thể nói "superset"; Vyn thì không, và tài liệu này không được nói hộ.
+>
+> Mã C++ chuyển sang được **từng phần**, và phần nào vào cửa nào là tuỳ mã: vướng kiểm tra
+> borrow → `unverified`; cần thao tác thô → `unsafe`; còn lại **phải sửa**. Vì vậy tên Rust
+> không có chỗ đứng ở đây.
 
 Vyn dùng lại tên kiểu của STL ở đúng chỗ nó **thay thế được** kiểu STL đó:
 

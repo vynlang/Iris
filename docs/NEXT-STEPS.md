@@ -13,7 +13,26 @@
 > `theory/vyn_lifetime_probe.py` in `CHG` cho từng lỗ hổng vừa được vá. Khi những dòng đó
 > đổi, trang này phải đổi theo — đó là lý do chúng không phải khẳng định chặn.
 
-## 0. Bốn chuỗi độc lập
+## 0. Một trang, năm phút (đọc trước tiên)
+
+Nếu bạn chỉ có năm phút và phải biết **sửa chỗ nào**, đây là bảng đó. Mỗi dòng là một việc
+**đang đỏ**, có `file:dòng` trong kho `ivyc`, và có lệnh đo lại sau khi sửa.
+
+| # | Việc | Ở đâu | Đo lại bằng | Ai |
+|---|---|---|---|---|
+| 1 | copy ctor bị bỏ qua (**đang crash** `0xC0000374`) | [HANDOFF-DROP-GLUE.md](HANDOFF-DROP-GLUE.md) §5 | `python theory/vyn_lifetime_probe.py` | đội Vyn, **hôm nay**, không cần C++ |
+| 2 | drop glue field/mảng chưa đệ quy (rò rỉ) | same §6 | same | đội Vyn |
+| 3 | struct by value mangle thành `H` (int) → symbol trùng | `selfhost/codegen/emitter.vyn:2081-2084` | `python theory/abi_fixtures.py` | đội Vyn |
+| 4 | chữ ký thiếu `byval`/`sret`/phân loại → **sai dữ liệu im lặng** | `selfhost/codegen/emitter.vyn:5088-5129` | same | đội Vyn |
+| 5 | thiếu đoạn callconv `A` sau `Y` → không bao giờ trùng symbol clang | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §3 B2 | same | đội Vyn |
+| 6 | `T&`/`const T&`/`T*` dùng chung một mã → overload link nhầm | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §3 B3 | A1 | đội Vyn |
+| 7 | `this.e.~T()` là **lỗi cú pháp** | [stdlib/NONTRIVIAL-ELEM-ABI.md](stdlib/NONTRIVIAL-ELEM-ABI.md) §2.2 | `verify.py` dòng `life` | đội Vyn |
+
+`0/30 dong dat` của `theory/abi_fixtures.py` hôm nay = **dòng 3+4+5**. Tách ra thì không
+đúng: dòng 3 sinh ra 15/30, dòng 4 sinh ra 15/30 còn lại, và dòng 5 nằm trong cả 30 symbol.
+Vì vậy A1 (mangle) và A2 (`byval`/`sret`) **cấm tách đợt** (§2).
+
+## 1. Bốn chuỗi độc lập
 
 Không phải một hàng đợi, mà **bốn chuỗi** chạy song song được. Các chuỗi giao nhau ở đúng
 ba điểm, mỗi điểm ghi rõ bên dưới: S cần V (§3), M cần A (§4), và cả ba cùng đụng cây
@@ -34,7 +53,7 @@ bộ chuỗi V hôm nay.
 **S chờ V.** `vector<T>` không trivial cần drop glue (V2), cú pháp gọi dtor (V3), move ctor
 (V4).
 
-## 1. Chuỗi V — vòng đời giá trị (làm được hôm nay, không cần C++)
+## 2. Chuỗi V — vòng đời giá trị (làm được hôm nay, không cần C++)
 
 | Bước | Nội dung | Tài liệu | Trạng thái |
 |---|---|---|---|
@@ -59,7 +78,7 @@ nên có thể làm song song — nhưng chúng **không** có ích cho `vector<
 cây `ivyc`; nếu một bản vá chạm cùng file với F nào thì xếp hai việc vào một đợt và chạy lại
 fixture **một** lần thay vì hai.
 
-## 2. Chuỗi A — ABI và mangling
+## 3. Chuỗi A — ABI và mangling
 
 | Bước | Nội dung | Tài liệu | Trạng thái |
 |---|---|---|---|
@@ -79,7 +98,7 @@ chính**, không phải việc của đội — và A3 đóng thì L2 **không c
 Khi in `30/30 dong dat` thì A1+A2 xong. Script thoát mã 1 khi còn dòng đỏ nên cắm thẳng CI
 được.
 
-## 3. Chuỗi S — thư viện chuẩn
+## 4. Chuỗi S — thư viện chuẩn
 
 | Bước | Nội dung | Điều kiện vào | Tài liệu |
 |---|---|---|---|
@@ -94,7 +113,7 @@ chốt xong — không cần làm gì thêm
 bitcast nhất trong bảng, nhưng cái thiếu là ngữ nghĩa node/allocator, không phải kích thước
 (`OWNERSHIP-ABI.md` §7). Hình dạng đơn giản không phải giấy phép.
 
-## 4. Chuỗi M — đo chi phí
+## 5. Chuỗi M — đo chi phí
 
 | Bước | Nội dung | Điều kiện vào | Kết quả hôm nay |
 |---|---|---|---|
@@ -111,7 +130,7 @@ Nên M1 chỉ đứng nếu **T2 ≈ T0 + 0** trong khi T5 đã là T0 + 1.9. N�
 "Vyn rẻ hơn Rust" **sai** và phải viết lại — đó chính là mục đích của bộ đo này. Đây là bước
 duy nhất có thể **bác bỏ** phát biểu trung tâm của Iris.
 
-## 5. Cái chặn mọi thứ
+## 6. Cái chặn mọi thứ
 
 | Việc | Ai | Trạng thái |
 |---|---|---|
@@ -121,7 +140,7 @@ duy nhất có thể **bác bỏ** phát biểu trung tâm của Iris.
 
 D3 **không** chặn bước nào đến hết A3. Nó chỉ chặn L3 và M2.
 
-## 6. Cổng tự kiểm: cái nào đỏ nghĩa là gì
+## 7. Cổng tự kiểm: cái nào đỏ nghĩa là gì
 
 `python verify.py` — 10 khẳng định + 2 dòng INFO. **Không dòng INFO nào chặn**, vì chúng đo
 Vyn hôm nay, không phải tuyên bố của tài liệu:
@@ -138,18 +157,18 @@ Vyn hôm nay, không phải tuyên bố của tài liệu:
 Quy trình nghiệm thu một khẳng định mới: [VERIFY.md](VERIFY.md) §4. Điều kiện để coi một
 kết luận là "đã chứng minh": [VERIFY.md](VERIFY.md) §6.
 
-## 7. Bật CI
+## 8. Bật CI
 
-`.github/workflows/verify.yml` **đã dựng, chưa bật** (chỉ `workflow_dispatch`). Bật khi và
+`.github/workflows/verify.yml` có **hai job** (`windows`, `linux`), **đã chạy thật và cả hai xanh** ([run 48936528275](https://github.com/vynlang/Iris/actions/runs/48936528275)); trigger `push` **vẫn tắt** (chỉ `workflow_dispatch`). Bật khi và
 chỉ khi **cả hai**:
 
-1. `python verify.py` xanh **10/10** (hôm nay đã vậy, trên máy này);
+1. `python verify.py` xanh **10/10** (hôm nay đã vậy, trên máy này **và** trên CI hai nền);
 2. `theory/abi_fixtures.py` đạt **30/30** — tức A1+A2 đóng và L1 chạy được.
 
 Trước điều kiện 2, mỗi push sẽ đỏ vì lý do đã biết; CI đỏ thường xuyên dạy người đọc bỏ qua
 màu đỏ, tệ hơn không có CI. Cách bật: [VERIFY.md](VERIFY.md) §7.
 
-## 8. Ba việc có thể bắt đầu **hôm nay**, không chờ gì
+## 9. Ba việc có thể bắt đầu **hôm nay**, không chờ gì
 
 1. **V1** — sửa copy ctor bị bỏ qua. Đây là lỗi duy nhất trong toàn bộ Iris **đang crash**,
    và nó không cần ABI, không cần C++, không cần MSVC. `file:dòng` cho cả hai đầu ở
@@ -158,7 +177,7 @@ màu đỏ, tệ hơn không có CI. Cách bật: [VERIFY.md](VERIFY.md) §7.
 3. **S2** — `Map`/`HashMap`/`Deque` thuần Vyn không phụ thuộc bước nào, và không hứa
    interop nên không phải chờ ABI.
 
-## 9. Ghi chú cho người tiếp quản Iris
+## 10. Ghi chú cho người tiếp quản Iris
 
 - **Đừng đảo V1 ↔ V2** (§1) và **đừng tách A1 ↔ A2** (§2). Hai chỗ đó là hai lần Iris đã
   suýt sai và đã ghi lại dấu vết sửa trong chính tài liệu gốc.
@@ -171,10 +190,10 @@ màu đỏ, tệ hơn không có CI. Cách bật: [VERIFY.md](VERIFY.md) §7.
   dtor; đọc mã hôm nay thì `record_dtor_var` **có** đăng ký biến (chỉ đăng ký theo dtor của
   chính kiểu, thiếu đệ quy field — đó là V2). Sửa dòng đó khi commit V2.
 
-## 10. Tái lập
+## 11. Tái lập
 
     cd D:\project\vyn-iris
-    python verify.py                        # 9 khang dinh + 2 dong INFO
+    python verify.py                        # 10 khang dinh + 2 dong INFO
     python theory/vyn_lifetime_probe.py     # trang thai chuoi V (5 dong)
     python theory/abi_fixtures.py           # cong nghiem thu chuoi A (0/30 hom nay)
 

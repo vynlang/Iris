@@ -178,6 +178,10 @@ viết thành hợp đồng. `hash_set` và `rt.__vyn_file` nằm trong danh sá
 `rt.__vyn_file`) — Iris đã phủ `vector`, `string`, `slice` (`span`), `unique_ptr`; còn lại là
 việc của một đợt sau, khi Olympia mở ABI.
 
+Toàn bộ câu hỏi "còn phải **quyết định** gì" (khác với "còn phải **code** gì") nằm ở
+**[DESIGN-BACKLOG.md](DESIGN-BACKLOG.md)** — 11 kiểu thiếu đặc tả, 11 cơ chế ở biên chưa chốt, và
+thứ tự đề nghị. Bảng dưới đây chỉ là phần **viết được ngay** của danh sách đó.
+
 **S2 không hứa interop vì có lý do đo được:** `map` 16 B và `unordered_map` 64 B trông dễ
 bitcast nhất trong bảng, nhưng cái thiếu là ngữ nghĩa node/allocator, không phải kích thước
 (`OWNERSHIP-ABI.md` §7). Hình dạng đơn giản không phải giấy phép.

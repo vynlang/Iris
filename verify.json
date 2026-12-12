@@ -1,6 +1,6 @@
 {
   "fingerprint": {
-    "when": "2026-12-12T05:11:17+00:00",
+    "when": "2026-12-12T05:14:59+00:00",
     "machine": "LAPTOP-LOB4EM4L",
     "os": "Windows-11-10.0.26300-SP0",
     "python": "3.15.0",
@@ -32,27 +32,27 @@
     {
       "id": "probes",
       "ok": true,
-      "note": "5/5 probe dat (2.9s, exit 0)"
+      "note": "5/5 probe dat (3.1s, exit 0)"
     },
     {
       "id": "stl_parity",
       "ok": true,
-      "note": "=> parity dung: string/vector co the bitcast sang std::string/std::vector (3.4s, exit 0)"
+      "note": "=> parity dung: string/vector co the bitcast sang std::string/std::vector (3.2s, exit 0)"
     },
     {
       "id": "ownership",
       "ok": true,
-      "note": "47/47 kiem tra dat (10.7s, exit 0)"
+      "note": "47/47 kiem tra dat (12.4s, exit 0)"
     },
     {
       "id": "string_family",
       "ok": true,
-      "note": "92/92 kiem tra dat (10.2s, exit 0)"
+      "note": "92/92 kiem tra dat (10.0s, exit 0)"
     },
     {
       "id": "elem_life",
       "ok": true,
-      "note": "50/50 kiem tra dat (10.6s, exit 0)"
+      "note": "50/50 kiem tra dat (10.5s, exit 0)"
     },
     {
       "id": "linux_std",

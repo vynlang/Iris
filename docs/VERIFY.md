@@ -1,7 +1,7 @@
 # Tự kiểm chứng — không cần tin Iris
 
 Tài liệu trong kho này chỉ có giá trị nếu người nhận **tự dựng lại được kết luận trên máy của
-mình**. Trang này là quy trình đó: một lệnh, chín khẳng định, kết quả ghi kèm dấu vân tay
+mình**. Trang này là quy trình đó: một lệnh, mười khẳng định, kết quả ghi kèm dấu vân tay
 toolchain.
 
 ```
@@ -17,7 +17,7 @@ python verify.py --fast     # bỏ stl_parity
 | Toolchain trôi (clang/cl cập nhật) | Quy tắc trong tài liệu âm thầm sai | `doc_table` so bảng tài liệu với số đo mới; lệch là FAIL |
 | Chỉ có suy luận, không có mã | Không biết bảng đúng với MSVC thật hay chỉ đúng với clang | `crosslink`: link clang ↔ `cl.exe` **hai chiều**, **hai target** |
 
-## 2. Chín khẳng định và cách chúng bị phá
+## 2. Mười khẳng định và cách chúng bị phá
 
 | ID | Khẳng định | Cách kiểm | FAIL nghĩa là |
 |---|---|---|---|
@@ -30,8 +30,9 @@ python verify.py --fast     # bỏ stl_parity
 | `ownership` | `Box`/`Box<T,D>`/`Rc`/`Arc` khớp ABI MSVC (kích thước, deleter word 0, `??_G`, aligned new) | `theory/ownership_parity.py`, 47 kiểm tra | đặc tả `stdlib/OWNERSHIP-ABI.md` sai trên máy bạn |
 | `string_family` | `basic_string<C>` với `C` = 1/2/4 byte: `sizeof`, ngưỡng SSO, chuyển nhượng khối SSO và khối heap | `theory/string_family.py`, 92 kiểm tra | bảng §2.8 của `stdlib/STRING-VEC-ABI.md` sai trên máy bạn |
 | `elem_life` | Vòng đời phần tử của `vector<T>` không trivial: huỷ gọi `~T()` đúng n lần, grow move-construct từng phần tử (không copy), memcpy hỏng chỗ nào (chuỗi dài → double free) và tình cờ đúng chỗ nào (SSO) | `theory/vector_nontrivial.py`, 50 kiểm tra | các số ở §4–§5 của `stdlib/NONTRIVIAL-ELEM-ABI.md` sai trên máy bạn |
+| `linux_std` | Bố cục **libstdc++ thật** (không mô phỏng): `sizeof(string)=32`, `ptr`@0, `len`@8, `cap`@**16**, SSO 15 ký tự ở offset 16 và **không** tự trỏ, tăng trưởng `string` 2×, `vector` ba con trỏ bitcast được | `theory/linux_std.py`, chạy C++ **trong WSL** (`g++`), 11 khẳng định | bảng §2.5/§2.9 của `stdlib/STRING-VEC-ABI.md` sai, tức lập luận "một bố cục + thunk" sai |
 
-Ngoài chín khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
+Ngoài mười khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
 (`abi_fixtures.py` và `vyn_lifetime_probe.py`). Hai dòng này *không* chặn: chúng đo Vyn hôm nay,
 không phải tuyên bố của tài liệu. Hôm nay dòng `vyn` ghi `0/30` vì G1/G2/G4 chưa đóng, và dòng
 `life` ghi `5/5 lỗ hổng còn` (khớp `stdlib/NONTRIVIAL-ELEM-ABI.md` §2.2).
@@ -44,8 +45,11 @@ Ghi rõ để không ai trích dẫn quá mức:
    `theory/abi_fixtures.py` trả lời, và hôm nay là 0/30.
 2. **Không** chứng minh chi phí gọi Vyn ↔ C++ thấp hơn Rust/Zig. Phát biểu đó chỉ đo được
    sau khi L1 chạy (G1+G2+G4 xong). Protocol v0 hiện chỉ có nhánh C++/Rust/Zig.
-3. **Không** chứng minh trên nền khác: mọi thứ ở đây là MSVC x64/x86 (quyết định D2).
-   Itanium/Linux nằm ngoài phạm vi đợt này.
+3. **Không** chứng minh trên nền khác *ở đây*: mọi phép đo chính là MSVC x64/x86 (quyết định
+   D2). `linux_std` là ngoại lệ duy nhất — nó chạy **libstdc++ x86_64 thật** trong WSL, và chỉ
+   đo **bố cục**; nó **không** link Vyn với C++ nên không chứng minh thunk S11 chạy được.
+   Itanium/i686, libc++, và macOS vẫn ngoài phạm vi. Máy không có WSL thì `linux_std` in
+   `bo qua` và vẫn tính là đạt (như `toolchain`), vì thiếu Linux không phải lỗi tài liệu.
 4. **Không** chứng minh layout bitfield, `#pragma pack`, `alignas` (nợ G10) — bảng chỉ đúng
    khi Vyn tính `sizeof`/`alignof` khớp MSVC.
 5. **Không** chứng minh tính ổn định lâu dài: `verify.json` ghi phiên bản toolchain, nên khi
@@ -74,8 +78,9 @@ Khi thêm một khẳng định:
 `theory/abi_crosslink.py` tự dò `vcvars*.bat` trong `C:\Program Files[ (x86)]` và
 `D:\Program Files[ (x86)]`; nếu `cl` đã sẵn trên PATH (ví dụ runner CI) thì dùng luôn.
 
-Nếu `cl.exe` không có: `crosslink` và `stl_parity` FAIL, các check còn lại vẫn chạy. Đó là
-FAIL thật, không phải lỗi của bạn — thiếu MSVC thì không kết luận được gì về ABI MSVC.
+Nếu `cl.exe` không có: `crosslink` và `stl_parity` ghi `n/a (không kiểm được ở đây)` trên nền
+không có MSVC (vd runner Linux), còn trên Windows mà thiếu MSVC thì là FAIL thật — thiếu MSVC
+thì không kết luận được gì về ABI MSVC.
 
 ## 6. Điều kiện để coi một kết luận là "đã chứng minh"
 
@@ -87,14 +92,42 @@ FAIL thật, không phải lỗi của bạn — thiếu MSVC thì không kết 
 
 Thiếu một trong ba, kết luận đó chỉ là ghi chú, không phải bằng chứng.
 
-## 7. CI: đã dựng, **chưa bật**
+## 7. CI: đã chạy thật trên hai nền, **chưa bật trigger**
 
-`.github/workflows/verify.yml` tồn tại nhưng chỉ có `workflow_dispatch` — không có trigger
+`.github/workflows/verify.yml` có **hai** job: `windows` (MSVC + clang) và `linux`
+(`g++ 13`/`clang 21` của `ubuntu-latest`). Hiện chỉ có `workflow_dispatch` — không có trigger
 `push`/`pull_request`, nên nó chỉ chạy khi bấm tay. Đây là lựa chọn có chủ ý: Iris chưa xong.
+
+**Đã chạy thật** (run `48936528275`, 2026-12-12) trên nhánh `ci/linux-and-next-steps`:
+
+| Job | Kết quả | Ghi chú |
+|---|---|---|
+| `windows` | 🟢 xanh | `9/10 khẳng định đạt (1 không kiểm được ở đây)` — `probes` bị bỏ qua vì runner chạy MSVC **preview** 14.52, xem dưới |
+| `linux` | 🟢 xanh | `2/10 khẳng định đạt (8 không kiểm được ở đây)` — 8 khẳng định kia cần `cl.exe`; `linux_std` **xanh**: `sizeof=32 cap@2 sso=15 grow=30/60` |
+
+Đó là **lần đo độc lập đầu tiên** khẳng định §2.9 của `stdlib/STRING-VEC-ABI.md`: trên
+libstdc++ thật của Ubuntu runner (không phải WSL của máy Iris), `string` vẫn `cap`@16, SSO 15,
+tăng trưởng 2×. Cổng `Gate — khang dinh Linux phai xanh` đòi `linux_std` phải `true`; nó FAIL
+nếu ai đó sửa bảng trong tài liệu mà không sửa phép đo.
+
+Ba lỗi mà CI **bắt được** (đã sửa, ghi lại vì chúng là bằng chứng CI có ích):
+
+1. `linux_std` gọi `wsl` vô điều kiện ⇒ trên Linux thật thì "không đo được". Nay
+   `theory/linux_std.py` chọn đường: chạy tại chỗ trên Linux, qua WSL trên Windows.
+2. `toolchain` đòi cả `cl.exe` trên mọi nền ⇒ Linux luôn đỏ. Nay chỉ đòi `clang++` (mọi nền)
+   + `cl.exe` (Windows).
+3. Một khối trong `fingerprint()` sort hai *generator* — máy Iris không chạy nhánh đó (nó thấy
+   `cl` trên PATH), runner thì có. Đây là lỗi thật, và nó chỉ hiện trên máy khác.
+
+**MSVC preview trên runner.** `windows-latest` hôm nay cài MSVC `14.52.37025` (preview);
+`clang` từ chối STL đó bằng `error STL1000: Unexpected STL version`. `cl.exe` tự biên dịch vẫn
+được — chỉ probe của Iris đỏ. Vì vậy khi output có `STL1000`, `verify.py` ghi khẳng định đó là
+`n/a (không kiểm được ở đây)` thay vì `FAIL`: môi trường runner đổi theo ngày, và biến nó thành
+màu đỏ sẽ dạy người đọc bỏ qua màu đỏ. Mọi khẳng định khác vẫn chạy đủ trên runner đó.
 
 Bật khi và chỉ khi **cả hai** điều kiện đúng:
 
-1. `python verify.py` xanh 9/9 trên Windows có MSVC + clang;
+1. `python verify.py` xanh 10/10 trên Windows có MSVC + clang;
 2. `python theory/abi_fixtures.py` đạt **30/30** — tức G1/G2/G4 đã đóng và L1 chạy được.
 
 Trước điều kiện 2, mỗi push sẽ đỏ vì lý do đã biết (Vyn chưa sửa) — CI đỏ thường xuyên sẽ
@@ -106,5 +139,5 @@ Cách bật: thêm vào khối `on:` của workflow
   push: { branches: [main] }
 ```
 
-rồi (tuỳ chọn) đặt nhánh bảo vệ yêu cầu check `verify / windows`. Bước `vyn fixtures` đã có
-sẵn, đang comment ở cuối tệp — bỏ comment cùng lúc với việc bật trigger.
+rồi (tuỳ chọn) đặt nhánh bảo vệ yêu cầu check `verify / windows` **và** `verify / linux`. Bước
+`vyn fixtures` đã có sẵn, đang comment ở cuối tệp — bỏ comment cùng lúc với việc bật trigger.

@@ -13,7 +13,13 @@
 > từ vựng của Vyn.
 >
 > **Đo trên:** MSVC `cl.exe 19.51.36248`, `/std:c++20`, `x86` và `x64`, Release (/MD) và
-> Debug (/MDd). Mọi con số dưới đây là output máy; lệnh tái lập ở §10.
+> Debug (/MDd). **Và Linux thật:** WSL `Debian 12`, `g++ 12.2.0` x86_64 — `theory/linux_std.py`
+> (§2.9). Mọi con số dưới đây là output máy; lệnh tái lập ở §10.
+>
+> **Một đặc tả, hai thunk** — đây là quyết định của trang: bố cục định nghĩa **một lần** cho
+> mọi target (S11), thứ đổi theo target chỉ là **bốn thunk** ở biên (§2.7), và trong bốn thì ba
+> không cần tồn tại: `string_view`, `span<T>`, `vector<T>` giống hệt nhau ở MSVC **và** libstdc++
+> (§2.9 đo). Chỉ `string` phải qua thunk khi sang Linux.
 
 ## 0. Tóm tắt quyết định
 
@@ -29,7 +35,7 @@
 | **S8** | `string` là kiểu **của Vyn**: symbol `Ustring@@`, không phải `V?$basic_string@…@std@@` | ABI riêng; tương thích bit là *tính chất đo được*, không phải định nghĩa |
 | **S9** | Cấp phát theo cùng ngưỡng 15/31/47/… và 1.5x của MSVC, không cấp đúng `len` | nếu không, `push_back` đầu tiên phía C++ sẽ cấp phát lại |
 | **S10** | Bố cục do Vyn **định nghĩa trước**, rồi *kiểm* xem có khớp STL không; STL đổi thì Vyn **không** đổi theo | ABI của Vyn không được phụ thuộc phiên bản thư viện bên ngoài |
-| **S11** ✅ | **Một** bố cục cho mọi target; khác biệt platform nằm trong **thunk chuyển đổi** ở biên, không trong kiểu | giữ move/copy nội bộ Vyn thuần `memcpy`; không mượn SSO tự trỏ của libstdc++ (§2.7) |
+| **S11** ✅ | **Một** bố cục cho mọi target; khác biệt platform nằm trong **thunk chuyển đổi** ở biên, không trong kiểu | giữ move/copy nội bộ Vyn thuần `memcpy`; `string` cần thunk cho libstdc++/libc++ (§2.9 đo thật), `vector<T>` **không cần thunk ở đâu cả** |
 | **S12** | `basic_string<C>` dùng **cùng** bố cục với `string`; `len`/`cap` đếm **ký tự**, không phải byte | đo: `wstring`/`u16string`/`u32string` đều 32 B (x64) / 24 B (x86), `len` ở offset 16, `cap` ở 24 (§2.8) |
 | **S13** | SSO = `16 / sizeof(C) - 1` **ký tự** (15/7/3), suy ra từ `cap` như S3 | đo: `cap()` của chuỗi rỗng = 15/7/3; giống nhau trên x64 và x86 |
 | **S14** | Cấp `(cap + 1) * sizeof(C)` byte; **không** hứa khớp từng bước tăng trưởng của MSVC cho `C` khác 1 | đo: cap 114 (C=2) ⇒ 230 B, cap 121 (C=4) ⇒ 488 B; các dãy tăng khác nhau theo `sizeof(C)` |
@@ -122,17 +128,24 @@ Nhưng libc++ (thư viện của LLVM, mặc định trên macOS/FreeBSD) thì k
 
 | | MSVC STL | libstdc++ (GCC) | libc++ (LLVM) |
 |---|---|---|---|
-| `sizeof` x64 / x86 | **32 / 24** (đo) | 32 / 24 | **24 / 12** |
+| `sizeof` x64 / x86 | **32 / 24** (đo) | **32 / 24** (đo Linux thật, §2.9) | **24 / 12** |
 | word 0 | `union{char buf[16]; char* ptr}` | `char* ptr` | `cap:63` + `is_long:1` |
 | word 1 | `size_t len` | `size_t len` | `size_t len` |
-| word 2 | `size_t cap` | — | `char* ptr` |
-| word 3 | — | `union{char buf[16]; size_t cap}` | — |
+| word 2 | `size_t cap` | `union{char buf[16]; size_t cap}` | `char* ptr` |
+| word 3 | — | `—` | — |
 | SSO khi | `cap <= 15` | `ptr == &buf` | `word0 & 1 == 0` |
 | SSO chứa | 15 ký tự | 15 ký tự | 22 ký tự |
-| tăng trưởng | 1.5x (đo: 15→31→47→70) | **2x** | **2x**, rồi làm tròn mốc 8 B |
+| tăng trưởng | 1.5x (đo: 15→31→47→70) | **2x** (đo: 15→30→60) | **2x**, rồi làm tròn mốc 8 B |
 | cấp phát khi lớn | `cap + 1` byte | `cap + 1` phần tử | `align8(cap + 1)` |
 | giải phóng | `operator delete` → `free` | `allocator::deallocate` | `allocator::deallocate` |
 | họ symbol | `?$basic_string@…@std@@` | `NSt7__cxx1112basic_stringI…` | `NSt3__112basic_stringI…` |
+
+**Sửa lần hai (2026-12-12), đo trên Linux thật.** Bản trước của bảng này viết libstdc++ là
+"`ptr` ở word 0, SSO tự trỏ, 32/24". Đo lại trong WSL Debian (`g++ 12.2`) thì:
+`ptr @0`, `len @8`, **`cap @16`** (union với `buf[16]`), SSO 15 ký tự ở **offset 16**, và
+`std::string(5,'y').data()` = `&s + 16` — **không tự trỏ**. Cả ba word khớp tên nhưng `cap`
+ở word 2 chứ không phải word 3. Vẫn sai bố cục như kết luận cũ, nhưng vì lý do khác: không
+phải "con trỏ sai chỗ" mà là "**`cap` sai chỗ, và SSO chiếm vùng của `cap`**".
 
 Nguồn (đọc mã nguồn upstream, không phải nhớ):
 
@@ -152,7 +165,7 @@ Hệ quả cho S3, nói thẳng:
 | Thư viện | Kích thước | Bitcast được? |
 |---|---|---|
 | MSVC STL | 32 / 24 | **có** — đúng thứ tự trường, đúng ngưỡng SSO |
-| libstdc++ | 32 / 24 | **không** — trùng kích thước nhưng sai thứ tự (`ptr` ở word 0, SSO ở word 3) |
+| libstdc++ | 32 / 24 | **không** — trùng kích thước và trùng `ptr`@0, nhưng `cap` ở word 2 (Vyn: word 3), và SSO của libstdc++ chiếm chính vùng `cap` |
 | libc++ | 24 / 12 | **không** — lệch cả kích thước lẫn thứ tự |
 
 Điều này cũng cho thấy `sizeof` **một mình không đủ** làm cổng kiểm tra: libstdc++ khớp 32 byte
@@ -180,9 +193,11 @@ thư viện không có chỗ nào để "sáng tạo" khác nhau — và không 
 | `vector<T>` | **cả ba** (MSVC, libstdc++, libc++) |
 | `string` | **chỉ MSVC STL** |
 
-Đây là chỗ tuyên bố "0 copy" mạnh nhất và yếu nhất nằm cạnh nhau: vector 0 copy ở mọi target;
-string 0 copy trên Windows (D2), 0 copy trên Linux sau khi thêm bảng libstdc++, và phải copy với
-libc++ (24 B).
+Đây là chỗ tuyên bố "0 copy" mạnh nhất và yếu nhất nằm cạnh nhau: **vector 0 copy ở mọi
+target**; **string 0 copy chỉ trên Windows (D2)**. Trên Linux `string` **phải** qua thunk
+(§2.7) — bản trước của trang này viết "0 copy trên Linux sau khi thêm bảng libstdc++", câu đó
+**sai** và đã xoá: cùng 32 byte và cùng `ptr`@0, nhưng `cap` ở word 2 làm mọi lần đọc `cap`
+từ phía C++ nhận byte của buffer.
 
 ### 2.7. Ba bố cục khác nhau thì làm thế nào — **một kiểu, ba thunk** (S11)
 
@@ -191,23 +206,23 @@ Có hai lối, và chúng khác nhau ở chỗ đặt sự phức tạp:
 | | **A. Một bố cục + thunk ở biên** (đề xuất) | **B. Mỗi platform một bố cục** |
 |---|---|---|
 | `sizeof(string)` | luôn 32 (x64), 24 (x86) | 32 / 32 / 24 tuỳ target |
-| move/copy nội bộ Vyn | `memcpy` thuần | trên Linux phải sửa `ptr` tự trỏ **mỗi lần** move |
-| SSO | không tự trỏ | libstdc++ tự trỏ ⇒ ràng buộc lan vào ngôn ngữ |
+| move/copy nội bộ Vyn | `memcpy` thuần | trên Linux phải dời `cap`+`buf` **mỗi lần** move |
+| SSO | không tự trỏ | libstdc++/MSVC đều để `buf` trong union với `cap` ⇒ ràng buộc lan vào ngôn ngữ |
 | bitcast ở biên | Windows: 0 lệnh; nơi khác: thunk | mọi nơi: 0 lệnh |
 | compiler/std | một layout, truy cập trường trực tiếp | mọi truy cập trường đi qua bảng |
-| rủi ro | thunk sai ⇒ test bắt | self-reference sai ⇒ UB im lặng |
+| rủi ro | thunk sai ⇒ test bắt | bố cục sai ⇒ UB im lặng |
 
-Chọn **A**. Lý do quyết định: bố cục của libstdc++ có **SSO tự trỏ** (`ptr == &buf`), nên nếu
-Vyn mượn nó thì *mọi* lần move một `string` trong Vyn đều phải vá lại con trỏ. Đó là thuế đánh
-vào toàn bộ chương trình Vyn để tiết kiệm vài lệnh ở một chỗ ít xảy ra. Ngược lại, thunk chỉ tốn
-một lần ở biên, và chỉ với target không phải MSVC.
+Chọn **A**. Lý do quyết định: trên libstdc++ thì `buf` SSO **dùng chung 16 byte với `cap`**,
+nên bố cục đó không có chỗ cho một `cap` độc lập như Vyn cần; nếu Vyn mượn nó thì *mọi* lần
+move một `string` trong Vyn phải dời vùng 16 byte đó. Đó là thuế đánh vào toàn bộ chương
+trình Vyn để tiết kiệm vài lệnh ở một chỗ ít xảy ra. Ngược lại, thunk chỉ tốn một lần ở biên.
 
-Chi phí thunk — **0 cấp phát ở cả ba** (đã đo, xem bảng kết quả bên dưới):
+Chi phí thunk — **0 cấp phát ở cả ba** (đo lại trên Linux thật, §2.9):
 
 | Đích | chuỗi **lớn** | chuỗi **SSO** |
 |---|---|---|
 | MSVC | không có thunk (giống hệt) | không có thunk |
-| libstdc++ | 3 word: `ptr←ptr, len←len, cap←cap` | `memcpy(D+16, buf, 16); D.ptr = D+16; D.len = len` |
+| libstdc++ | 3 word: `D.ptr←src.ptr, D.len←src.len, D.w3←src.cap` | `memcpy(D+16, buf, 16); D.ptr = D+16; D.len = len` |
 | libc++ | `D.cap←cap|1; D.len←len; D.ptr←ptr` | `D[0]=len; memcpy(D+1, bytes, len+1)` |
 
 Kể cả nhánh SSO chỉ là một `memcpy` ≤ 23 byte. Đường chuỗi dài là 3–4 lệnh `mov`, không nhánh
@@ -258,7 +273,46 @@ Việc phải làm nếu chấp nhận S11:
    đếm `malloc` (bảng trên).
 3. ⬜ Linux/macOS cần CI thật; máy này chỉ kiểm được MSVC + mô phỏng.
 
-### 2.8. `basic_string<C>`: cùng 32 byte, khác đơn vị
+### 2.9. Linux: đo **thật** bằng `theory/linux_std.py` (WSL Debian, g++ 12.2)
+
+Trang này trước đây chỉ có mô phỏng cho libstdc++/libc++. Từ 2026-12-12 có phép đo thật:
+`theory/linux_std.py` chạy một chương trình C++ **trong WSL Debian** (`g++ 12.2.0`,
+`x86_64`, kernel `4.4.0-26100-Microsoft`), đọc từng word của object, và in kết quả JSON.
+Nó **bác bỏ** hai câu của bản trước và giữ đúng một câu.
+
+| # | Đo được trên Linux | Giá trị | Hệ quả cho Vyn |
+|---|---|---|---|
+| 1 | `sizeof(std::string)` / `alignof` | **32 / 8** | **trùng** MSVC ⇒ `sizeof` không phải cổng kiểm |
+| 2 | word 0 là `ptr`? | **đúng** (`ptr`@0) | *cũng* trùng với Vyn (S3 đặt `ptr`@0) |
+| 3 | word 1 là `len`? | **đúng** | trùng |
+| 4 | word 2 là `cap`? word 3 là `cap`? | **word 2 = cap**, word 3 = 656 (rác) | **khác Vyn** — Vyn đặt `cap`@word 3 |
+| 5 | SSO tối đa | **15 ký tự** | trùng S13 |
+| 6 | `data()` của chuỗi SSO | `&s + 16` | `buf` ở offset 16, union với `cap` |
+| 7 | con trỏ SSO có tự trỏ? | **không** (`sso_ptr_self = 0`) | **sửa bảng §2.5**: libstdc++ *không* tự trỏ |
+| 8 | tăng trưởng `string` | **15 → 30 → 60 → 120** (2×) | khác MSVC (1.5×) |
+| 9 | tăng trưởng `vector<int>` | **1 → 2 → 4 → 8 → 16 → 32** (2×) | khác MSVC (1.5×) |
+| 10 | cấp phát cho 100 ký tự | **1 lần, 101 byte** = `cap + 1` | trùng S14 (`cap+1`), khác S9 (ngưỡng) |
+| 11 | `vector<int>` 3 phần tử, `reserve(10)` | `last-first = 3`, `end-first = 10` | **bit giống hệt** ⇒ **không cần thunk** |
+| 12 | symbol của `std::` | `_ZNSt7__cxx1112basic_string…` | không phải `??` (MSVC) ⇒ mangler phải biết target |
+
+Từ mười hai dòng đó, câu trả lời cho "**một đặc tả, hai thunk**":
+
+| | MSVC | libstdc++ | Thunk? |
+|---|---|---|---|
+| `string` | bit giống hệt | `cap`@2 thay vì @3 | **có**, 3 word (nhánh lớn) / `memcpy` 16 B (nhánh SSO) |
+| `string_view` | `{ptr,len}` | `{ptr,len}` | không |
+| `span<T>` | `{ptr,len}` | `{ptr,len}` | không |
+| `vector<T>` | `{first,last,end}` | `{first,last,end}` | **không** |
+
+Nghĩa là "viết stdlib một lần" **đúng như thiết kế**, với đúng một ngoại lệ: `string` cần thunk
+ở biên Linux. Chín trên mười kiểu xuất xưởng không cần — vì vector không có SSO, không union,
+không phụ thuộc traits, và ba thư viện chuẩn không có chỗ nào để sáng tạo khác nhau.
+
+Giới hạn của phép đo, nói rõ: máy này có WSL Debian nên đo được **libstdc++ x86_64 thật**;
+**libc++ không** build được (thiếu header `<cstdio>` của libc++ trong distro), và **i686
+Linux** chưa đo trực tiếp. Hai ô đó vẫn là mô phỏng của `stl_parity.py` và được đánh dấu như
+vậy ở bảng §2.5. Khi có libc++, `linux_std.py` tự chạy thêm và bảng §2.9 sẽ có cột thứ hai.
+
 
 | Kiểu | `sizeof(C)` | x64 (/MD) | x86 (/MD) | SSO (ký tự) | `cap()` chuỗi rỗng |
 |---|---|---|---|---|---|
@@ -300,10 +354,14 @@ cùng một STL. Đo bằng `cl /FA` trên một TU khai báo năm hàm, tất c
 | `string` (Vyn) | `?f_vyn@@YAXUstring@@@Z` |
 
 Bốn dòng đầu **đều là STL của MSVC**, và vẫn là bốn họ symbol khác nhau. Sang libstdc++/libc++
-thì không còn chữ nào giống nữa (Itanium: `_Z1fNSt7__cxx1112basic_stringI…` — chưa đo trên máy
-này, bảng POSIX để sau). Nên "Vyn có symbol riêng" **không phải** cái giá của việc tách khỏi
-C++: đó là điều kiện bình thường của mọi thư viện chuẩn. Thứ duy nhất các bên phải thoả thuận là
-**bố cục**, không phải tên.
+thì không còn chữ nào giống nữa. Đo trên Linux thật (§2.9, dòng 12): symbol `std::string` là
+`_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE…` — và có thêm một **tag ABI** trên biến
+toàn cục: `std::string g;` cho `_Z2gsB5cxx11`, tức `[abi:cxx11]`. Tag đó là một phần của tên
+mangled, nên C++ dựng bằng `_GLIBCXX_USE_CXX11_ABI=0` sẽ **không** link được với C++ dựng mặc
+định — dấu hiệu rằng họ tên của `std::string` trên Linux còn phụ thuộc cả **cấu hình build**,
+không chỉ thư viện. Nên "Vyn có symbol riêng" **không phải** cái giá của việc tách khỏi C++: đó
+là điều kiện bình thường của mọi thư viện chuẩn. Thứ duy nhất các bên phải thoả thuận là **bố
+cục**, không phải tên.
 
 Về phía Vyn, "bỏ `std::` ở đầu" đúng theo nghĩa đen: kiểu tên `string`, symbol `Ustring@@`,
 không có `basic_string`, không `char_traits`, không allocator trong chữ ký — vì `string` của
@@ -521,7 +579,7 @@ Nói cho cân, để tài liệu không thành quảng cáo:
 |---|---|
 | Build nội bộ Vyn, không qua C++ | vẫn dùng bố cục này (S10) — không có "chế độ thứ hai" |
 | Phía C++ build /MDd (IDL>0) | header `#error`; bảng bố cục debug **hoãn** |
-| `string` → libstdc++ | cùng 32 B nhưng khác thứ tự trường ⇒ copy, hoặc thêm bảng offset để 0 copy |
+| `string` → libstdc++ | cùng 32 B, cùng `ptr`@0, nhưng Vyn đặt `cap`@word 3 còn libstdc++ đặt @word 2 (SSO dùng chung vùng đó) ⇒ **thunk S11**, không bitcast (§2.9) |
 | `string` → libc++ | 24 B (x64) / 12 B (x86) ⇒ **không** bitcast; cần bảng bố cục thứ hai nếu muốn 0 copy |
 | `vector<T>` → libstdc++/libc++ | **bitcast được** (§2.6); chỉ cần `T` trivial |
 | `--crt-static` | cấm qua biên (S6b) |
@@ -540,8 +598,9 @@ Tiêu chí nghiệm thu (kiểm tự động, không đọc bằng mắt):
 5. Nối thêm 1 ký tự sau khi move (còn capacity) không cấp phát lại.
 6. Vòng ngẫu nhiên `len ∈ [0, 4096]`: `string → std::string → string` giữ nguyên byte, không rò rỉ.
 7. Header mirror từ chối biên dịch khi `_ITERATOR_DEBUG_LEVEL != 0`.
-8. Nếu thêm target POSIX: `string` chỉ bitcast khi khớp **offset** với bảng libstdc++ (không chỉ
-   `sizeof`); `vector<T>` bitcast được với cả libstdc++ lẫn libc++.
+8. Nếu thêm target POSIX: `string` **không** bitcast được sang libstdc++ (khớp `sizeof` 32 B và
+   `ptr`@0, nhưng `cap` lệch một word — đo ở §2.9); `vector<T>` bitcast được với cả libstdc++ lẫn
+   libc++. Cổng: `python theory/linux_std.py` — chạy C++ **thật** trong WSL, không mô phỏng.
 9. Thunk S11 (§2.7): khứ hồi **byte-exact** cho mọi `len ∈ [0, 64]`, cấp phát đúng như bảng cửa sổ
    SSO, và cờ `is_long` của libc++ nằm ở bit 0.
 10. `basic_string<C>` (§2.8, §3.6): với `C ∈ {1, 2, 4}`, trên **cả hai** target — `sizeof`/`align`
@@ -567,15 +626,27 @@ Hiện thực: `theory/stl_parity.py` (mục 1–9) và `theory/string_family.py
 
 và họ `basic_string<C>`:
 
+    54/54 kiem tra dat
+    => parity dung: string/vector co the bitcast sang std::string/std::vector
+
+Dòng `=> parity dung` đó nói về **MSVC** — `stl_parity.py` chỉ đo target MSVC. Đọc nó như
+"bitcast được ở mọi target" chính là chỗ bản trước của trang này hiểu sai; §2.9 là chỗ sửa:
+trên Linux `string` **không** bitcast được (chỉ `vector<T>` là bitcast được).
+
+và họ `basic_string<C>`:
+
     92/92 kiem tra dat
 
 ## 10. Tái lập
 
-    # tự động: sinh probe.cpp, biên dịch + chạy cho x86 và x64, đối chiếu 54 con số
+    # MSVC: sinh probe.cpp, biên dịch + chạy cho x86 và x64, đối chiếu 54 con số
     python theory/stl_parity.py
 
     # họ basic_string<C>: 92 con số cho C = 1, 2, 4 byte, x86 + x64
     python theory/string_family.py
+
+    # Linux THAT (WSL Debian + g++ 12.2): layout, SSO, tang truong, mangled name
+    python theory/linux_std.py
 
     # giữ lại probe để xem tay
     python theory/stl_parity.py --keep .\out
@@ -586,10 +657,21 @@ Mọi bảng trong §2 và §6 đều đọc ra từ `probe.cpp` do script sinh.
 bằng `cl /FA` trên một TU khai báo song song `struct string` và `std::string` (đã làm, output
 nguyên văn ở §3.1).
 
-**Giới hạn của phép đo thunk (§2.7)** — nói thẳng để không ai đọc quá xa: libstdc++ và libc++ ở
-đây là **bản mô phỏng byte-exact dựng từ mã nguồn đã dẫn**, không phải `libstdc++.so`/`libc++.so`
-thật (máy này không có `g++` lẫn libc++). Cái được chứng minh là **thuật toán thunk đúng** (khứ
-hồi không mất byte, cấp phát đúng chỗ, cờ đúng bit); cái **chưa** được chứng minh là khớp với thư
-viện thật — việc đó cần CI Linux/macOS.
+**Giới hạn của phép đo — phần này đã thay đổi, đọc kỹ:**
 
-Môi trường đo: MSVC `19.51.36248` (VS 18), Windows SDK `10.0.26100.0`.
+| Phép đo | Bản trước | Bây giờ |
+|---|---|---|
+| MSVC STL layout | thật (`cl.exe`) | thật (`cl.exe`) — không đổi |
+| libstdc++ layout/SSO/tăng trưởng | **mô phỏng** | **thật**: `theory/linux_std.py`, g++ 12.2 trong WSL, x86_64 |
+| libc++ | mô phỏng | mô phỏng (distro chưa có header libc++) |
+| thuật toán thunk S11 | mô phỏng byte-exact | mô phỏng byte-exact (chưa chạy với `.so` thật) |
+| i686 Linux | mô phỏng | mô phỏng (mới đo x86_64) |
+
+Được chứng minh thêm từ 2026-12-12: bố cục libstdc++ **x86_64 thật** khớp với cái §2.5 mô tả
+sau khi sửa (`ptr`@0, `len`@8, `cap`@16, SSO 15 ký tự ở offset 16, **không** tự trỏ). Chưa được
+chứng minh: thunk chạy với `libstdc++.so` thật hai bên link — việc đó cần `abi_fixtures.py`
+chạy trên Linux, tức chờ G1/G2/G4.
+
+Môi trường đo: MSVC `19.51.36248` (VS 18), Windows SDK `10.0.26100.0`. Linux: WSL
+`Debian 12 (bookworm)`, `g++ 12.2.0-14+deb12u1`, `x86_64`, kernel `4.4.0-26100-Microsoft`.
+

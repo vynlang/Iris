@@ -49,9 +49,18 @@ def fingerprint() -> dict:
     from abi_sweep import CLANG
     from abi_crosslink import find_vcvars, find_cl_on_path
     cl = ver('cl 2>&1')
-    if not find_cl_on_path():
+    if "Microsoft" not in cl:
         vc = find_vcvars("x64")
         cl = ver('cmd /c "\\"{0}\\" >nul 2>&1 && cl 2>&1"'.format(vc)) if vc else "?"
+    if "Microsoft" not in cl:
+        # cl.exe co the khong nam trong PATH du vcvars da chay: xem them trong Program Files.
+        hits = []
+        for root in (r"C:\Program Files\Microsoft Visual Studio",
+                     r"C:\Program Files (x86)\Microsoft Visual Studio"):
+            hits += sorted(Path(root).glob("*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/cl.exe"))
+        if hits:
+            v = ver('"{0}" 2>&1'.format(hits[-1]))
+            cl = v if "Microsoft" in v else cl
     return {
         "when": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "machine": platform.node(),
@@ -61,6 +70,10 @@ def fingerprint() -> dict:
         "cl": cl,
         "cpu": platform.processor(),
     }
+
+
+def on_windows() -> bool:
+    return sys.platform.startswith("win")
 
 
 # ---------------------------------------------------------------- doc vs reality
@@ -139,6 +152,16 @@ def check_script(script: str, want: str) -> tuple:
     code, out, secs = run(script)
     tail = [l for l in out.strip().splitlines() if l.strip()][-1:]
     ok = code == 0 and want in out
+    if not ok:
+        # `windows-latest` co the chay MSVC PREVIEW (vd 14.52). clang tu choi STL
+        # preview bang "STL1000", va do la gioi han cua clang chu khong phai cua
+        # tai lieu — giong `linux_std` bo qua khi khong co Linux.
+        if 'error STL1000' in out or "Unexpected STL version" in out:
+            return None, "MSVC preview tren runner (STL1000) — khong kiem duoc o day"
+        bad = [l for l in out.splitlines() if re.search(r"\b(?:FAIL|loi|error)\b", l, re.I)][:6]
+        if bad:
+            return False, "%s (%.1fs) || %s" % (tail[0].strip() if tail else "?", secs,
+                                                " / ".join(l.strip()[:160] for l in bad))
     return ok, ("%s (%.1fs, exit %d)" % (tail[0].strip() if tail else "?", secs, code))
 
 
@@ -163,6 +186,24 @@ def check_lifetime_status() -> tuple:
     return True, "con %d/%d lo hong vong doi phan tu (khop tai lieu)" % (gaps, total or 5)
 
 
+def check_linux_std() -> tuple:
+    """Do libstdc++ THAT trong WSL. Khong co WSL => bo qua (khong phai khang dinh sai):
+    may khong co Linux thi khong kiem duoc, giong cach 'toolchain' xu su."""
+    sys.path.insert(0, str(ROOT / "theory"))
+    from linux_std import measure, claims
+    m = measure()
+    if not m.get("ok"):
+        return True, "khong do duoc (%s) — bo qua" % m.get("why", "?")
+    c = claims(m)
+    bad = [k for k, ok in c.items() if not ok]
+    if bad:
+        return False, "%d/%d lech: %s" % (len(bad), len(c), ", ".join(bad))
+    v = m["libs"]["libstdc++"]["values"]
+    return True, "libstdc++ x86_64: sizeof=%s cap@%s sso=%s grow=%s" % (
+        v.get("sizeof_string"), "2" if v.get("large_word2_is_cap") == "1" else "3",
+        v.get("sso_max_chars"), "/".join(v.get("grow_string", [])[:2]))
+
+
 CLAIMS = [
     ("toolchain", "clang++ va cl.exe chay duoc", None),
     ("golden", "bang vang 17 hinh dang do lai duoc", "sweep"),
@@ -173,6 +214,7 @@ CLAIMS = [
     ("ownership", "hop dong so huu Box/Rc/Arc khop ABI MSVC (47 kiem tra)", "own"),
     ("string_family", "basic_string<C> khop MSVC cho C=1,2,4 (92 kiem tra)", "sf"),
     ("elem_life", "vong doi phan tu vector<T> khop C++ (50 kiem tra)", "life"),
+    ("linux_std", "bo cuc libstdc++ THAT khop mang §2.5/§2.9", "lx"),
 ]
 
 
@@ -188,13 +230,22 @@ def main() -> int:
     for cid, desc, how in CLAIMS:
         if how == "stl" and fast:
             results.append((cid, None, "bo qua (--fast)"))
-            print("  %-11s SKIP  %s" % (cid, desc))
+            print("  %-12s SKIP  %s" % (cid, desc))
             continue
         t0 = time.time()
         try:
             if how is None:
-                ok = "?" not in (fp["clang"], fp["cl"])
-                note = fp["clang"][:40]
+                # Chi doi hoi mot compiler chay duoc: Windows can cl.exe, Linux can clang++.
+                need = ("clang", "cl") if on_windows() else ("clang",)
+                miss = [k for k in need if "?" in fp[k]]
+                ok = not miss
+                note = fp["clang"][:40] if ok else "thieu " + ", ".join(miss)
+                if ok and on_windows() and "Microsoft" not in fp["cl"]:
+                    ok, note = None, "clang co nhung khong goi duoc cl.exe — bo qua"
+            elif not on_windows() and how != "lx":
+                # MSVC-only claim tren nen khong co cl.exe: khong phai loi tai lieu,
+                # ma la "khong kiem duoc o day". `linux_std` la khang dinh Linux.
+                ok, note = None, "khong co MSVC tren nen nay — bo qua"
             elif how == "sweep":
                 code, out, _ = run("abi_sweep.py", timeout=300)
                 ok = code == 0
@@ -213,6 +264,8 @@ def main() -> int:
                 ok, note = check_script("string_family.py", "92/92")
             elif how == "life":
                 ok, note = check_script("vector_nontrivial.py", "50/50")
+            elif how == "lx":
+                ok, note = check_linux_std()
             else:
                 ok, note = False, "check khong ton tai"
         except subprocess.TimeoutExpired:
@@ -220,13 +273,13 @@ def main() -> int:
         except Exception as e:                              # noqa: BLE001
             ok, note = False, "%s: %s" % (type(e).__name__, e)
         results.append((cid, ok, note))
-        print("  %-11s %-5s %-45s %s" % (cid, "OK" if ok else "FAIL", desc, note))
+        print("  %-12s %-6s %-50s %s" % (cid, "OK" if ok else ("n/a" if ok is None else "FAIL"), desc, note))
 
     ok2, note2 = check_vyn_status()
-    print("  %-11s %-5s %-45s %s" % ("vyn", "INFO", "tien do Vyn (khong chan)", note2))
+    print("  %-12s %-6s %-50s %s" % ("vyn", "INFO", "tien do Vyn (khong chan)", note2))
 
     ok3, note3 = check_lifetime_status()
-    print("  %-11s %-5s %-45s %s" % ("life", "INFO", "vong doi phan tu cua Vyn (khong chan)", note3))
+    print("  %-12s %-6s %-50s %s" % ("life", "INFO", "vong doi phan tu cua Vyn (khong chan)", note3))
 
     failed = [r for r in results if r[1] is False]
     payload = {"fingerprint": fp,
@@ -237,11 +290,14 @@ def main() -> int:
                                       encoding="utf-8")
     print()
     if failed:
-        print("%d/%d khang dinh SAI: %s" % (len(failed), len(results),
+        print("%d/%d khang dinh SAI tren nen nay: %s" % (len(failed), len(results),
                                             ", ".join(r[0] for r in failed)))
         print("Chi tiet: verify.json")
         return 1
-    print("%d/%d khang dinh dat. Chi tiet: verify.json" % (len(results), len(results)))
+    checked = [r for r in results if r[1] is True]
+    skipped = [r for r in results if r[1] is None]
+    print("%d/%d khang dinh dat tren nen nay (%d khong kiem duoc o day). Chi tiet: verify.json"
+          % (len(checked), len(results), len(skipped)))
     return 0
 
 

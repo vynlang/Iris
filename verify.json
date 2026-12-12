@@ -1,6 +1,6 @@
 {
   "fingerprint": {
-    "when": "2026-12-10T13:47:11+00:00",
+    "when": "2026-12-12T04:50:09+00:00",
     "machine": "LAPTOP-LOB4EM4L",
     "os": "Windows-11-10.0.26300-SP0",
     "python": "3.15.0",
@@ -32,27 +32,32 @@
     {
       "id": "probes",
       "ok": true,
-      "note": "5/5 probe dat (3.7s, exit 0)"
+      "note": "5/5 probe dat (3.0s, exit 0)"
     },
     {
       "id": "stl_parity",
       "ok": true,
-      "note": "=> parity dung: string/vector co the bitcast sang std::string/std::vector (3.9s, exit 0)"
+      "note": "=> parity dung: string/vector co the bitcast sang std::string/std::vector (3.2s, exit 0)"
     },
     {
       "id": "ownership",
       "ok": true,
-      "note": "47/47 kiem tra dat (12.7s, exit 0)"
+      "note": "47/47 kiem tra dat (10.6s, exit 0)"
     },
     {
       "id": "string_family",
       "ok": true,
-      "note": "92/92 kiem tra dat (12.2s, exit 0)"
+      "note": "92/92 kiem tra dat (10.1s, exit 0)"
     },
     {
       "id": "elem_life",
       "ok": true,
-      "note": "50/50 kiem tra dat (13.1s, exit 0)"
+      "note": "50/50 kiem tra dat (10.6s, exit 0)"
+    },
+    {
+      "id": "linux_std",
+      "ok": true,
+      "note": "libstdc++ x86_64: sizeof=32 cap@2 sso=15 grow=30/60"
     }
   ],
   "vyn": "Vyn dat 0/30 (G1+G2+G4 chua dong)",

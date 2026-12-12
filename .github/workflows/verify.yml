@@ -2,9 +2,13 @@
 #
 # Trạng thái: chỉ chạy khi bấm tay (workflow_dispatch). Không có trigger push/pull_request.
 # Lý do: Iris chưa xong. Bật khi và chỉ khi hai điều kiện sau đều đúng:
-#   1. `python verify.py` xanh trên Windows có MSVC + clang (6/6 khẳng định);
+#   1. `python verify.py` xanh trên Windows có MSVC + clang (10/10 khẳng định);
 #   2. `python theory/abi_fixtures.py` đạt 30/30 — tức G1/G2/G4 đã đóng, L1 chạy được.
 # Trước điều kiện 2, mỗi lần push sẽ đỏ vì lý do đã biết (Vyn chưa sửa), không có giá trị.
+#
+# Hai job: `windows` (MSVC + clang, 10 khẳng định) và `linux` (g++ + clang thật, 10
+# khẳng định). Job `linux` là thứ chứng minh §2.9 của docs/stdlib/STRING-VEC-ABI.md
+# trên libstdc++ thật thay vì trên WSL của máy Iris.
 #
 # Cách bật: thêm vào khối `on:` dòng
 #     push: { branches: [main] }
@@ -44,9 +48,56 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify-json
+          name: verify-json-windows
           path: verify.json
 
       # Bật kèm điều kiện 2 ở đầu tệp: khi đó tiến độ Vyn cũng là một cổng.
       # - name: vyn fixtures
       #   run: python theory/abi_fixtures.py
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Toolchain
+        run: |
+          set -e
+          g++ --version | head -1
+          clang++ --version | head -1
+          uname -m
+
+      # `linux_std` là khẳng định Linux duy nhất không cần MSVC. Các khẳng định
+      # còn lại (golden, crosslink, stl_parity, ownership...) cần `cl.exe` nên
+      # đúng là đỏ trên runner này — đó là giới hạn đã ghi ở VERIFY.md §3 mục 3,
+      # không phải lỗi mới. Bước này chỉ đòi `linux_std` xanh.
+      - name: verify (linux_std)
+        run: |
+          set -e
+          python - <<'PY'
+          import sys, pathlib
+          sys.path.insert(0, "theory")
+          from linux_std import measure, claims
+          m = measure(with_wsl=None)
+          if not m.get("ok"):
+              sys.exit("khong do duoc libstdc++: %s" % m.get("why"))
+          c = claims(m)
+          bad = [k for k, ok in c.items() if not ok]
+          v = m["libs"]["libstdc++"]["values"]
+          print("libstdc++ x86_64: sizeof=%s sso=%s grow=%s" % (
+              v.get("sizeof_string"), v.get("sso_max_chars"),
+              "/".join(v.get("grow_string", [])[:2])))
+          print("%d/%d khang dinh Linux dat" % (len(c) - len(bad), len(c)))
+          if bad:
+              sys.exit("lech: " + ", ".join(bad))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-json-linux
+          path: verify.json

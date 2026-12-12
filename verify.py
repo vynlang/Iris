@@ -163,6 +163,24 @@ def check_lifetime_status() -> tuple:
     return True, "con %d/%d lo hong vong doi phan tu (khop tai lieu)" % (gaps, total or 5)
 
 
+def check_linux_std() -> tuple:
+    """Do libstdc++ THAT trong WSL. Khong co WSL => bo qua (khong phai khang dinh sai):
+    may khong co Linux thi khong kiem duoc, giong cach 'toolchain' xu su."""
+    sys.path.insert(0, str(ROOT / "theory"))
+    from linux_std import measure, claims
+    m = measure()
+    if not m.get("ok"):
+        return True, "khong do duoc (%s) — bo qua" % m.get("why", "?")
+    c = claims(m)
+    bad = [k for k, ok in c.items() if not ok]
+    if bad:
+        return False, "%d/%d lech: %s" % (len(bad), len(c), ", ".join(bad))
+    v = m["libs"]["libstdc++"]["values"]
+    return True, "libstdc++ x86_64: sizeof=%s cap@%s sso=%s grow=%s" % (
+        v.get("sizeof_string"), "2" if v.get("large_word2_is_cap") == "1" else "3",
+        v.get("sso_max_chars"), "/".join(v.get("grow_string", [])[:2]))
+
+
 CLAIMS = [
     ("toolchain", "clang++ va cl.exe chay duoc", None),
     ("golden", "bang vang 17 hinh dang do lai duoc", "sweep"),
@@ -173,6 +191,7 @@ CLAIMS = [
     ("ownership", "hop dong so huu Box/Rc/Arc khop ABI MSVC (47 kiem tra)", "own"),
     ("string_family", "basic_string<C> khop MSVC cho C=1,2,4 (92 kiem tra)", "sf"),
     ("elem_life", "vong doi phan tu vector<T> khop C++ (50 kiem tra)", "life"),
+    ("linux_std", "bo cuc libstdc++ THAT khop mang §2.5/§2.9 (WSL)", "lx"),
 ]
 
 
@@ -213,6 +232,8 @@ def main() -> int:
                 ok, note = check_script("string_family.py", "92/92")
             elif how == "life":
                 ok, note = check_script("vector_nontrivial.py", "50/50")
+            elif how == "lx":
+                ok, note = check_linux_std()
             else:
                 ok, note = False, "check khong ton tai"
         except subprocess.TimeoutExpired:

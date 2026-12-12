@@ -102,6 +102,31 @@ So chi phí trên đường **thành công**:
 | `switch`/`match` | 1 branch (hoặc jump table nếu enum dày) | nhánh riêng, ~0 |
 | shim | **+1 lời gọi** (+1.7…+2.2 chu kỳ) + branch | `catch` chạy một lần, hiếm |
 
+### 5.1 Số đo mới: thuế theo tầng, không phải chỉ một lời gọi shim
+
+`theory/sexp_compiler.py` hạ **cùng một chương trình 3 tầng** xuống năm mô hình và đo
+(`docs/SEXP-MODEL.md`). Kết quả Windows x64, ns/lời gọi (chuỗi `run → top → mid → leaf`):
+
+| Mô hình | Thành công | Lỗi |
+|---|---|---|
+| direct | 4.19 | — |
+| EH, `catch` ngoài vòng | 4.98 | — |
+| EH, `try`/`catch` mỗi lời gọi | 5.56 | **3.693 ns** |
+| `expected` (thuần Vyn) | 7.48 | 6.96 |
+| shim: `std::expected` → `Sex` | 9.27 | 7.48 |
+
+Điều này **sửa lại cách đọc** dòng "shim" ở bảng trên:
+
+- **+1.7…+2.2 chu kỳ là giá của một lời gọi shim rỗng**, đo ở `ABI-CALL-COST.md` §6. Nó **không**
+  phải tổng chi phí của mô hình `expected`.
+- Khi `sexpected` đi qua nhiều khung, mỗi khung trả **~1.1–1.4 ns** cho việc trả struct + kiểm tag
+  + rẽ nhánh. Trên chuỗi 3 tầng: **1.8× (expected) … 2.2× (shim)** so với gọi thẳng.
+- `throw` đắt ~3.7 µs (SEH) / 2.5 µs (Itanium) — gấp ~400–700 lần một lời gọi. Điểm hoà vốn theo
+  tỉ lệ lỗi: **p\\* ≈ 0.12–0.18%**. Dưới ngưỡng đó EH rẻ hơn **về chu kỳ**; trên đó `expected` rẻ hơn.
+- Hệ quả: câu "expected rẻ hơn EH" **không đúng vô điều kiện**. Đúng là: expected rẻ hơn ở tỉ lệ
+  lỗi mà Vyn quan tâm, **và** không đòi runtime/borrow-soundness. Nếu API nào ném dày hơn ~0.2%,
+  đó là tín hiệu thiết kế API, không phải lý do thêm EH.
+
 Điểm quan trọng: **`try`/`switch` không cần bảng unwind, không cần runtime, không làm sai borrow
 proof** — vì control flow là **tường minh**, compiler thấy hết. Đó chính là "nghĩ khác đi" đúng
 nghĩa: giữ cú pháp quen, bỏ cơ chế ẩn.
@@ -127,15 +152,17 @@ workload X, shim chiếm >30% thời gian biên, và X là workload người dù
 | Việc | Vì sao |
 |---|---|
 | **Code size của CFI/LSDA** mỗi hàm | để trả lời "EH zero-cost" cho đúng: zero ở chu kỳ, không zero ở byte |
-| **Giá shim trên API ném thật** (`vector::at`, `std::stoi`) | +1.7…+2.2 là shim rỗng; shim có `catch` có thể khác |
+| **Giá shim trên API ném thật** (`vector::at`, `std::stoi`) | +1.7…+2.2 là shim rỗng; shim có `catch` có thể khác. Đã có mô hình 3 tầng (`SEXP-MODEL.md`) nhưng chưa phải API thật |
 | **Tỉ lệ lời gọi qua shim** trên một chương trình thật | nếu 5% thì không đáng bàn; nếu 50% thì mở lại lớp 3 |
+| **Thuế theo tầng với `T` lớn** (32–64 B) | mô hình hiện tại chỉ đo `T = int`; payload lớn làm `expected` đắt thêm, còn EH thì không |
 
 ## 8. Tóm lại
 
 - **Không triển khai unwinding của Vyn: hợp lý** — vì cái mất (borrow soundness) không đo được
   bằng chu kỳ, còn cái được (C++ chạy nguyên) chỉ cần cho phần **có thể ném**.
-- **Nhưng "không triển khai" phải trả bằng shim**, và shim phải được **đếm** trong chi phí FFI,
-  không được giấu. Giá đã biết: ~1.7–2.2 chu kỳ/lời gọi, chỉ trên API không `noexcept`.
+- **Nhưng "không triển khai" phải trả bằng shim + thuế lan truyền**, và cả hai phải được **đếm**
+  trong chi phí FFI, không được giấu. Giá đã biết: ~1.7–2.2 chu kỳ cho **một** lời gọi shim, cộng
+  ~1.1–1.4 ns **mỗi tầng** khi `expected` đi qua nhiều khung (`SEXP-MODEL.md`).
 - **"Nghĩ khác như `switch case`" là hướng đúng**, và rẻ hơn cả ba: `try` lan truyền + dispatch
   tường minh cho **cùng cú pháp quen** mà **không** kéo theo runtime, bảng unwind, hay lỗ hổng
   borrow.

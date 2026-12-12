@@ -291,10 +291,11 @@ CLAIMS = [
     ("linux_mangle", "g++ va clang++ THAT doc cung mot Itanium (G-L1/G-L2)", "lm"),
     ("linux_doc", "bang Linux trong ABI-MAP §2.5 khop so do lai", "ld"),
     ("exception", "chinh sach exception o bien do duoc (6 kiem tra)", "exc"),
+    ("sexp", "mo hinh try vs expected do duoc (6 kiem tra)", "sexp"),
 ]
 
 # Khang dinh doc lap voi MSVC: tren nen khong co cl.exe thi van phai chay.
-LINUX_CLAIMS = {"lx", "lg", "lm", "ld"}
+LINUX_CLAIMS = {"lx", "lg", "lm", "ld", "sexp"}
 
 
 def main() -> int:
@@ -345,6 +346,8 @@ def main() -> int:
                 ok, note = check_script("vector_nontrivial.py", "50/50")
             elif how == "exc":
                 ok, note = check_script("exception_boundary.py", "exception: ")
+            elif how == "sexp":
+                ok, note = check_script("sexp_compiler.py", "sexp: ")
             elif how == "lx":
                 ok, note = check_linux_std()
             elif how == "lg":

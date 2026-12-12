@@ -89,9 +89,12 @@ nghiệm: người viết không đổi, chỉ mô hình đổi.
 - **Chuỗi 3 tầng, payload `int`.** Với `T` lớn hơn (32 B), chi phí copy của `expected` tăng; với
   chuỗi dài hơn, "thuế theo tầng" của `expected` tăng tuyến tính, còn EH chỉ trả ở điểm `catch`.
   Đây là biến quan trọng nhất chưa đo.
-- **Máy không phải phòng đo** (không ghim nhân, không tắt turbo): cùng một mô hình dao động ±1 ns
-  giữa các lần chạy; `eh_outer` có lần đo **thấp hơn** `direct` (ICF/nhiễu). Vì vậy chỉ nên đọc
-  **tỉ lệ**, và chỉ khi chênh > 20%.
+- **Máy không phải phòng đo** (không ghim nhân, không tắt turbo): **cùng một binary** chạy lại
+  có thể lệch 30–50%; đã thấy `eh_outer` lúc 4.98 ns, lúc 2.08 ns, lúc thấp hơn cả `direct`.
+  Vì vậy chỉ nên đọc **bậc độ lớn** và **tỉ lệ**, và chỉ khi chênh > 20%.
+- **Đã thử `--depth`** (1, 3, 8, 16 tầng): xu hướng đúng là thuế `expected`/`shim` tăng theo tầng
+  còn EH ngoài vòng gần như đứng yên, nhưng nhiễu lớn hơn hiệu ứng ở depth ≤ 16, nên **không**
+  công bố bảng scaling ở đây. Script có `--depth N` để tự đo trên máy khác.
 - **`noinline` + vòng `volatile`** là cần thiết để không bị hoist, nhưng bản thân vòng đo đã tốn
   ~1.7 ns/lời gọi; đã trừ bằng vòng rỗng, nhưng không trừ được nhiễu.
 - **Không đo code size** (bảng unwind/LSDA) — đó là cái giá thứ hai của EH, và chưa có trong bảng.
@@ -111,12 +114,20 @@ nghiệm: người viết không đổi, chỉ mô hình đổi.
    (2 từ), hoặc tách kênh lỗi (trả `T` + một thanh ghi `err`), hoặc để `try` là **branch trên cờ**
    thay vì struct. Đây là hướng tối ưu *trước khi* cân nhắc EH, và nó đo được bằng chính harness
    này (thay `Sex` bằng các biến thể bố cục).
+5. **Nếu phải chọn hôm nay: bỏ unwinding, giữ `try` như toán tử lan truyền + `switch`, shim
+   `catch(...)` chỉ ở biên.** Không phải vì expected nhanh hơn — số đo nói ngược lại khi lỗi thưa —
+   mà vì (i) hai cái giá quyết định (borrow soundness, runtime/code size) không nằm trong bảng ns,
+   (ii) bỏ EH bây giờ dễ hơn thêm EH sau này, (iii) thuế theo tầng hiện tại là của **cách hạ naïve**,
+   chưa phải của ý tưởng. Cổng mở lại: đo `p` (lỗi/lời gọi fallible) trên workload thật; nếu
+   `p > p*` **và** tối ưu lan truyền không xuống được dưới ~0.5 ns/tầng, mở lại lớp 3 của
+   [ERROR-MODEL.md](ERROR-MODEL.md) §6.
 
 ## 7. Tái lập
 
 ```
 python theory/sexp_compiler.py            # Windows: MSVC target
 python theory/sexp_compiler.py --keep     # giữ file C++ sinh ra để đọc
+python theory/sexp_compiler.py --depth 8  # chuỗi 8 tầng (mặc định 3)
 wsl -d Debian -- bash -lc "cd /mnt/d/project/vyn-iris && python3 theory/sexp_compiler.py"
 ```
 

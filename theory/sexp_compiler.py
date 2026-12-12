@@ -463,39 +463,41 @@ def run(exe: Path) -> dict[str, tuple[float, float]]:
     return out
 
 
-SOURCE = """
-// Ngon ngu nho cua thi nghiem: du chu de so bon mo hinh loi.
-fn leaf(int x) -> int {
-    if (x < 0) { fail 7; }
-    return x;
-}
-fn mid(int x) -> int {
-    auto v = try leaf(x);
-    return v + 1;
-}
-fn top(int x) -> int {
-    auto v = try mid(x);
-    return v;
-}
-fn run(int x) -> int {
-    auto v = try top(x);
-    return v;
-}
-"""
+def make_source(depth: int) -> str:
+    """Chuoi `run -> ... -> leaf` co dung `depth` canh. Cung mot than ham,
+    chi doi do sau — de xem thuê lan truyen co tuyen tinh theo tang khong."""
+    out = ["fn leaf(int x) -> int {",
+           "    if (x < 0) { fail 7; }",
+           "    return x;",
+           "}"]
+    prev = "leaf"
+    for i in range(1, depth):
+        out += ["fn m%d(int x) -> int {" % i,
+                "    auto v = try %s(x);" % prev,
+                "    return v + 1;",
+                "}"]
+        prev = "m%d" % i
+    out += ["fn run(int x) -> int {",
+            "    auto v = try %s(x);" % prev,
+            "    return v;",
+            "}"]
+    return "\n".join(out)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", action="store_true")
+    ap.add_argument("--depth", type=int, default=3)
     args = ap.parse_args()
 
     print("Sexp compiler — mo hinh loi (khong phai backend Vyn)")
     print("  clang++: %s" % compiler())
-    fns = Parser(lex(SOURCE)).program()
-    print("  parse: %d ham — %s" % (len(fns), ", ".join(fns)))
+    source = make_source(args.depth)
+    fns = Parser(lex(source)).program()
+    print("  parse: %d ham, do sau %d — %s" % (len(fns), args.depth, ", ".join(fns)))
 
     workdir = Path(tempfile.mkdtemp(prefix="sexp_"))
-    exe = build(SOURCE, fns, workdir)
+    exe = build(source, fns, workdir)
     print("  sinh C++: %s" % (workdir / "sexp.cpp"))
     rows = run(exe)
 
@@ -517,7 +519,7 @@ def main() -> int:
 
     direct = rows["direct"][0]
     a_out = rows["eh_outer"][0]
-    check("S1", 1.0 < direct < 30.0, "direct = %.2f ns/luoi (san hop ly)" % direct)
+    check("S1", 1.0 < direct < 2.0 + 3.0 * args.depth, "direct = %.2f ns/luoi (san hop ly)" % direct)
     check("S2", c > direct, "shim thanh cong (%.2f ns) > direct (%.2f ns)" % (c, direct))
     check("S3", a_out <= direct * 1.30,
           "eh_outer (%.2f ns) <= direct x1.30: catch NGOAI vong thi gan nhu khong ton" % a_out)

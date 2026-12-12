@@ -42,6 +42,7 @@ chọn sai muộn.
 
 | Chủ đề | Quyết định phải ra | Vì sao chặn | Đo được ngay? |
 |---|---|---|---|
+| **Mô hình lỗi (cú pháp)** | `try` lan truyền + `switch`/`match` trên `expected` — rẻ, không đụng ABI; xem [ERROR-MODEL.md](ERROR-MODEL.md) §6 | — | không cần đo |
 | **Exception / unwind** | ~~chưa chốt~~ → **đã chốt trong [EXCEPTION-POLICY.md](EXCEPTION-POLICY.md)**: shim `catch(...)` ở biên + CFI luôn phát; `nounwind` **không** phải hàng rào. Đo: không CFI ⇒ `terminate`; có CFI mà thiếu landing pad ⇒ C++ đi xuyên và **drop glue bị bỏ qua**; Win64 không tắt được `.pdata` | — | đã đo (6 kiểm tra, claim `exception`) |
 | **RTTI / `typeid` / `dynamic_cast`** | D3 của dự án chính: typeinfo tối thiểu (chỉ đủ slot `_ZTI`) hay đủ để `dynamic_cast`; MSVC `-fno-rtti` có tương đương không | Linux: `_ZTI` là slot 1 của `_ZTV`, **bắt buộc** kể cả khi không ai gọi `typeid` (A7) | có — đã đo §4 `ABI-VTABLE.md`; còn thiếu hình dạng `__si_class_type_info` cho cây sâu |
 | **Con trỏ hàm & con trỏ thành viên** | Mã hoá kiểu hàm trong mangling; `__cdecl`/`__stdcall`; con trỏ thành viên (MSVC 8/16 B, Itanium 16 B, có thunk `this`-adjust) | G3 mới phủ `T*`/`T&`; **kiểu hàm** chưa có mã. PMF là chỗ dễ sai nhất và chưa đo | có — `sizeof`/mangling/`clang` IR cho cả hai nền |

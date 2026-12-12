@@ -66,11 +66,12 @@ Không tin bảng trong tài liệu? `doc_table` đọc chính bảng đó rồi
 in đúng ô đó. Chi tiết và giới hạn: [docs/VERIFY.md](docs/VERIFY.md).
 
 Workflow CI (`.github/workflows/verify.yml`) có **hai** job — `windows` (MSVC + clang) và
-`linux` (g++/clang của `ubuntu-latest`) — và **đã chạy thật, cả hai xanh** ([run
-48936528275](https://github.com/vynlang/Iris/actions/runs/48936528275)): Linux xác nhận độc lập
-`libstdc++ x86_64: sizeof=32 cap@2 sso=15 grow=30/60`, tức bảng §2.9 của
-[STRING-VEC-ABI.md](docs/stdlib/STRING-VEC-ABI.md) không chỉ đúng trên máy Iris. Trigger `push`
-vẫn **tắt** (chỉ `workflow_dispatch`) cho tới khi Iris xong — điều kiện ở
+`linux` (`g++ 15.2.0` + `clang++ 21.1.8` của `ubuntu-latest`) — và **đã chạy thật, cả hai
+xanh** ([run 48956700423](https://github.com/vynlang/Iris/actions/runs/48956700423)): Linux xác
+nhận độc lập `libstdc++ x86_64: sizeof=32 cap@2 sso=15 grow=30/60` (bảng §2.9 của
+[STRING-VEC-ABI.md](docs/stdlib/STRING-VEC-ABI.md)), **và** `g++` ↔ `clang++` đọc cùng một
+Itanium (bảng [ABI-SYMBOLS.md](docs/ABI-SYMBOLS.md) §4A) trên một `g++` cách máy Iris ba năm.
+Trigger `push` vẫn **tắt** (chỉ `workflow_dispatch`) cho tới khi Iris xong — điều kiện ở
 [VERIFY.md](docs/VERIFY.md) §7.
 
 ## Bốn mức tương thích

@@ -111,9 +111,21 @@ Thiếu một trong ba, kết luận đó chỉ là ghi chú, không phải bằ
 | `windows` | 🟢 xanh | `9/10 khẳng định đạt (1 không kiểm được ở đây)` — `probes` bị bỏ qua vì runner chạy MSVC **preview** 14.52, xem dưới |
 | `linux` | 🟢 xanh | `2/10 khẳng định đạt (8 không kiểm được ở đây)` — 8 khẳng định kia cần `cl.exe`; `linux_std` **xanh**: `sizeof=32 cap@2 sso=15 grow=30/60` |
 
-> Run đó chạy **trước** khi thêm `linux_golden`/`linux_mangle`/`linux_doc`. Sau khi thêm,
-> runner Linux sẽ in `5/13 … (8 không kiểm được ở đây)`; con số đã đo của run cũ vẫn giữ
-> nguyên để đối chiếu, không sửa lại cho đẹp.
+> Run đó chạy **trước** khi thêm `linux_golden`/`linux_mangle`/`linux_doc`. Con số của run cũ
+> vẫn giữ nguyên để đối chiếu, không sửa lại cho đẹp.
+
+**Run `48956700423`** (cùng nhánh, sau khi thêm ba khẳng định Linux) — cả hai job vẫn xanh:
+
+| Job | Kết quả | Ghi chú |
+|---|---|---|
+| `windows` | 🟢 xanh | `12/13` — `linux_mangle` là `n/a` (runner Windows không có `g++`/WSL); `linux_std` cũng `n/a` cùng lý do |
+| `linux` | 🟢 xanh | `5/13` — `linux_std`, `linux_golden`, `linux_mangle`, `linux_doc` **xanh hết**, cộng `toolchain`; 8 dòng MSVC là `n/a` |
+
+Dòng Linux đáng chú ý: `linux_mangle OK … khop 8 symbol; string [abi:cxx11]=True
+span Lm..615=True` — tức bảng `ABI-SYMBOLS.md` §4A được xác nhận trên **một máy khác**
+(`ubuntu-latest`: `g++ 15.2.0`, `clang++ 21.1.8`, x86_64), không chỉ trên WSL `Debian 12`
+(`g++ 12.2.0`) của máy Iris. Hai phiên bản `g++` cách nhau ba năm vẫn đọc **cùng một Itanium** —
+đó là điều `G-L1` muốn chứng minh.
 
 Đó là **lần đo độc lập đầu tiên** khẳng định §2.9 của `stdlib/STRING-VEC-ABI.md`: trên
 libstdc++ thật của Ubuntu runner (không phải WSL của máy Iris), `string` vẫn `cap`@16, SSO 15,

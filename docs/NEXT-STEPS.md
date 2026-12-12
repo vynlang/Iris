@@ -91,6 +91,7 @@ fixture **một** lần thay vì hai.
 | **A5** | **hai backend mangler, chọn theo target, không theo host** (D-S1): Itanium `_Z<len><ten><ma>` + substitution | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §4A, §5 | 🔴 |
 | **A6** | **phân loại aggregate riêng cho Itanium** (x64: ≤16 B trong thanh ghi, `i24`/`i40`/`<2 x float>`/`coerce`; x86: **luôn** `sret`) | [HANDOFF-G2-G4.md](HANDOFF-G2-G4.md) §5.7, [linux/TYPE-MAP.md](linux/TYPE-MAP.md) | 🔴 |
 | **A7** | **`_ZTI`/`_ZTS`** + vtable hai slot đầu + **hai** slot dtor (D1/D2 & D0) + bảng phụ `_ZThn16_` | [ABI-VTABLE.md](ABI-VTABLE.md) §4 | 🔴 |
+| **A8** | `arc_ptr<T>` (đếm nguyên tử 8+8, `acq_rel`) — **có điều kiện**, xem dưới | [stdlib/OWNERSHIP-ABI.md](stdlib/OWNERSHIP-ABI.md) §3.4 | ⚪ chờ điều kiện |
 
 **A1+A2 phải làm cùng một đợt** — sửa một cái thì chương trình vẫn không link/chạy, nên
 không nghiệm thu riêng được; chúng chia sẻ đúng một hàm phân loại aggregate.
@@ -118,6 +119,17 @@ Windows". Và vì Linux x64/x86 có **cùng một symbol**, một fixture Linux 
 không ai gọi `typeid`; MSVC có `-fno-rtti` cho bảng trần, Itanium **không** có tương đương
 ([ABI-VTABLE.md](ABI-VTABLE.md) §4.1). Nên trên Linux, L2 cần A7, và A7 cần một quyết định
 D3 — kể cả khi quyết định đó là "typeinfo tối thiểu, không `dynamic_cast`".
+
+**A8 chưa mở, và đây là quyết định có lý do.** `rc_ptr`/`arc_ptr` không thể là một kiểu: bố cục
+counter khác nhau (4+4 vs 8+8) là hợp đồng compile-time, và `rc_ptr` → `arc_ptr` không nâng cấp
+tại chỗ được. Nhưng viết `arc_ptr` hôm nay là viết đặc tả **không thể phản chứng** — thứ tự bộ
+nhớ sai chỉ lộ dưới tranh chấp thật, mà Vyn 0.7 chưa có `spawn`. Điều kiện mở (đủ cả ba):
+
+1. Vyn có `spawn`/`thread`, hoặc API chia sẻ object giữa hai luồng thật;
+2. test hai luồng `clone`/`drop` dưới TSan, **kèm biến thể cố ý sai** (đếm thường) mà TSan phải bắt;
+3. bố cục 8+8 + thứ tự bộ nhớ được chốt thành bảng có số đo.
+
+Chi tiết: [stdlib/OWNERSHIP-ABI.md](stdlib/OWNERSHIP-ABI.md) §3.4.
 
 **Cổng:** [`theory/abi_fixtures.py`](../theory/abi_fixtures.py) — hôm nay `0/30 dong dat`.
 Khi in `30/30 dong dat` thì A1+A2 xong. Script thoát mã 1 khi còn dòng đỏ nên cắm thẳng CI

@@ -1,4 +1,6 @@
-# Bố cục & ABI của quyền sở hữu: `unique_ptr<T>`, `unique_ptr<T, D>`, `rc_ptr<T>`, `arc_ptr<T>`
+# Bố cục & ABI của quyền sở hữu: `unique_ptr<T>`, `unique_ptr<T, D>`, `rc_ptr<T>`
+
+> `arc_ptr<T>` (đếm nguyên tử) **chưa** thuộc hợp đồng — xem §3.4.
 
 > **Nguyên tắc** (như `STRING-VEC-ABI.md`): đây là kiểu **của Vyn**, ABI riêng, tên symbol
 > riêng. Bố cục được *chọn* để bit tương thích với STL của target ở những chỗ **an toàn**,
@@ -32,8 +34,9 @@ rồi mới nghĩ đến hệ quả:
 2. `shared_ptr<T>` của Vyn — trùng tên `std::shared_ptr` nhưng **khác bố cục**, buộc O5 phải
    giải thích "trùng tên không trùng bố cục", tức tự tạo ra một cái bẫy rồi dán nhãn cảnh báo.
 
-Nay luật gọn: **tên STL là một lời hứa bitcast**. `arc_ptr<T>` không bitcast `std::shared_ptr` —
-và cái tên đã nói điều đó, không cần O5 dài dòng.
+Nay luật gọn: **tên STL là một lời hứa bitcast**. Kiểu đếm tham chiếu của Vyn (`rc_ptr`, và
+`arc_ptr` khi có) không mang tên STL, nên không ai bitcast nhầm — cái tên đã nói điều đó, không
+cần O5 dài dòng.
 
 ## 0. Tóm tắt quyết định
 
@@ -42,13 +45,14 @@ và cái tên đã nói điều đó, không cần O5 dài dòng.
 | **O1** | `unique_ptr<T>` = **1 từ**, chỉ con trỏ; null = rỗng | cùng bit với `std::unique_ptr<T>`: 8 B (x64) / 4 B (x86), con trỏ ở offset 0 |
 | **O2** | `unique_ptr<T, D>` = **2 từ** `{deleter, ptr}` — deleter **trước** | MSVC đặt deleter ở word 0 (đo), `sizeof` 16/8 B |
 | **O3** | Vyn **không bao giờ** để RAII của mình giải phóng bộ nhớ C++ cấp | RAII của Vyn giải phóng bằng `__vyn_free`→`free`, không phải `operator delete`; và Vyn không có drop glue để gọi dtor của kiểu khác (§1) |
-| **O4** | `rc_ptr<T>`/`arc_ptr<T>` = 2 từ `{ptr, control}`; control block **một khối** với object | như `make_shared`: 1 lần cấp phát thay vì 2 |
-| **O5** | `arc_ptr<T>` **không** bitcast sang `std::shared_ptr`; muốn trao cho C++ thì qua **hàm helper** | control block là của Vyn (16 B), không phải của MSVC; `shared_ptr(raw)` cấp **2** khối, `make_shared` cấp **1** — hình dạng không suy ra được ngữ nghĩa. Hứa **ngữ nghĩa** (đếm, huỷ 1 lần), không hứa bit |
+| **O4** | `rc_ptr<T>` = 2 từ `{ptr, control}`; control block **một khối** với object | như `make_shared`: 1 lần cấp phát thay vì 2 |
+| **O5** | Kiểu đếm tham chiếu của Vyn **không** bitcast `std::shared_ptr`; trao cho C++ thì qua **hàm helper** | control block là của Vyn, không phải của MSVC; `shared_ptr(raw)` cấp **2** khối, `make_shared` cấp **1** — hình dạng không suy ra được ngữ nghĩa. Và `arc_ptr` chưa chốt (§3.4) |
 | **O6** | Object đa hình trao cho C++ `delete` phải có `??_G` ở **slot 0** của vftable | `delete` qua base ảo đi vào slot 0; slot đó là scalar deleting dtor (2 tham số: `this`, `bool`) |
 | **O7** | Ở biên chỉ dùng cặp `operator new`/`operator delete`, không `malloc`/`free` | hai cặp này không thay thế nhau; `free` sau `new` là hỏng heap, không phải "hơi sai" |
 | **O8** | Chỉ `/MD`. `/MT`, `/MDd` ngoài phạm vi | kế thừa S6/S7: hai CRT khác nhau thì `delete` chéo là undefined |
 | **O9** | `alignof(T) > 16` phải cấp bằng aligned new **tường minh** | `__STDCPP_DEFAULT_NEW_ALIGNMENT__ = 16`; `new` của `alignas(32)` vẫn gọi `??2@YAPEAX_K@Z` (đo trên clang 21) |
 | **O10** | Không khẳng định nào ở đây thiếu kiểm tra tự động | 47 kiểm tra trong `theory/ownership_parity.py` |
+| **O11** | `arc_ptr<T>` **chưa** thuộc hợp đồng; mở khi có thread + test TSan có biến thể sai | §3.4. Viết trước là đặc tả không thể phản chứng |
 
 ## 1. Hiện trạng Vyn: có gì, thiếu gì
 
@@ -173,44 +177,86 @@ O9: Vyn phải cấp bằng aligned new tường minh, không dựa vào `new`.
 
 ## 3. Thiết kế
 
-### 3.1 Bốn kiểu, và kiểu nào ra biên
+### 3.1 Ba kiểu đã chốt, và kiểu nào ra biên
 
 | Kiểu Vyn | Bố cục | Bit-tương thích với | Ghi chú |
 |---|---|---|---|
 | `unique_ptr<T>` | 1 từ: `ptr` | `std::unique_ptr<T>` — **có** (đo, cả hai nền) | sở hữu duy nhất, cấp bằng `operator new` của target |
 | `unique_ptr<T, D>` | 2 từ: `{deleter, ptr}` | `std::unique_ptr<T, D>` khi `D` là con trỏ hàm | **chỉ ở biên**; deleter đứng trước (O2) |
 | `rc_ptr<T>` | 2 từ: `{ptr, control}` | — không có kiểu STL tương ứng | đếm **không** nguyên tử; nội bộ, **không** ra biên thread |
-| `arc_ptr<T>` | 2 từ: `{ptr, control}` | `std::shared_ptr<T>` — **không** (O5) | đếm nguyên tử `acq_rel`; ra biên **qua hàm helper**, không bitcast |
 
 `rc_ptr<T>` không bao giờ qua biên: không có kiểu C++ nào cùng ngữ nghĩa (C++ không có
 `shared_ptr` không nguyên tử), nên trao nó đi chỉ có thể là lỗi.
+
+Bản **nguyên tử** `arc_ptr<T>` **chưa chốt** — Vyn 0.7 chưa có thread, và lý do chưa chốt
+không phải "thiếu thời gian": xem §3.4. Bố cục dự phóng của nó ở §3.2; nó **không** phải hợp
+đồng cho đến khi A8 đóng.
 
 `unique_ptr<T>` **không** mang deleter: nó cấp và giải phóng bằng đúng cặp
 `operator new`/`operator delete` của target, nên dùng được **cả nội bộ lẫn ở biên**. Chỉ khi bộ
 nhớ đến từ nơi khác (C++, allocator riêng, `_aligned_malloc`) mới dùng `unique_ptr<T, D>`.
 
-### 3.2 Control block của `rc_ptr<T>`/`arc_ptr<T>` (bố cục của Vyn, không phải của ai)
+### 3.2 Control block của `rc_ptr<T>` (và hình dạng **dự phóng** của `arc_ptr`)
 
-    arc_ptr<T>:          [ strong: 8 | weak: 8 | T ]
-                          ^ control          ^ ptr trỏ vào đây
     rc_ptr<T>:           [ strong: 4 | weak: 4 | T ]     (x64: pad lên 8 cho alignof(T))
+                          ^ control          ^ ptr trỏ vào đây
+    arc_ptr<T>:          [ strong: 8 | weak: 8 | T ]     <-- CHUA CHOT, xem §3.4
 
 - Một khối: object nằm ngay sau control (như `make_shared`, đo được là 1 lần cấp phát — O4).
 - `ptr` trỏ tới `T`, không trỏ tới control ⇒ `unique_ptr<T>`, `rc_ptr<T>`, `arc_ptr<T>` cùng một
   quy ước "con trỏ trỏ tới object".
-- Thứ tự bộ nhớ (`arc_ptr`): giảm `strong` bằng `release`; luồng đọc cuối cùng dùng `acquire`;
-  giảm `weak` về 0 mới giải phóng khối. `rc_ptr` dùng đếm thường (`+`/`-`), **cấm** đi qua biên
-  thread — nó là kiểu nội bộ.
+- Thứ tự bộ nhớ: `rc_ptr` dùng đếm thường (`+`/`-`), **cấm** đi qua biên thread — nó là kiểu
+  nội bộ. Bản nguyên tử (khi có) phải giảm `strong` bằng `release`, luồng đọc cuối cùng dùng
+  `acquire`, và giảm `weak` về 0 mới giải phóng khối — nhưng đó là **dự phóng**, chưa có test.
 - Số đếm khởi tạo bằng 1 (strong) và 1 (weak — weak ngầm cho chính chủ sở hữu, như `shared_ptr`).
-- Khác Rust: `rc_ptr`/`arc_ptr` **không** có `weak` tách riêng cho người dùng ở bản này; `weak`
-  chỉ để phá vòng tham chiếu nội bộ.
+- Khác Rust: `rc_ptr` **không** có `weak` tách riêng cho người dùng; `weak` chỉ để phá vòng
+  tham chiếu nội bộ.
 
-### 3.3 Vì sao `rc_ptr`/`arc_ptr` không đi kèm deleter
+### 3.3 Vì sao `rc_ptr` không đi kèm deleter
 
 Vì nó tự biết cách giải phóng: hàm `release` của Vyn đọc control block. Đây là điểm khác
-`unique_ptr<T, D>`: `unique_ptr` không tự biết, nên phải mang theo; `rc_ptr`/`arc_ptr` tự biết,
-nên vẫn 2 từ mà không cần tham số deleter — và vì thế chúng **không** bit-tương thích
-`std::shared_ptr` (control block khác bố cục — O5).
+`unique_ptr<T, D>`: `unique_ptr` không tự biết, nên phải mang theo; `rc_ptr` tự biết, nên vẫn
+2 từ mà không cần tham số deleter — và vì thế nó **không** bit-tương thích `std::shared_ptr`
+(control block khác bố cục — O5).
+
+### 3.4 `arc_ptr<T>` **chưa chốt** — và vì sao hai kiểu buộc phải khác nhau
+
+Vyn 0.7 chưa có `thread`/`spawn`, nên chưa có `arc_ptr` trong hợp đồng. Đây là quyết định có
+lý do, không phải bỏ quên.
+
+**Vì sao `rc_ptr` và `arc_ptr` không thể là một kiểu.** Ba lý do, cứng dần:
+
+1. **Bố cục khác nhau, và bố cục là hợp đồng compile-time.** `rc_ptr` đếm 4+4 byte, `arc_ptr` dự
+   phóng 8+8 (§3.2). Không cờ runtime nào cứu được: control block đã được cấp theo một hình
+   dạng, và mã đã sinh để đọc đúng hình dạng đó. Gộp làm một nghĩa là hoặc đệm thừa 8 byte cho
+   **mọi** `rc_ptr`, hoặc thêm một tầng gián tiếp cho **mọi** lần đếm.
+2. **Chi phí nguyên tử là chi phí *luôn trả*, không phải chi phí *điều kiện*.** Tăng/giảm nguyên
+   tử trên x86-64 mang `lock` prefix: vài chục chu kỳ, và nó kéo cache line sang trạng thái
+   Modified trên core đang chạy — hai lần ghi bộ nhớ cho một thao tác mà chương trình đơn luồng
+   không cần. **Chưa đo trong kho này** (sẽ là một phần của A8); con số chỉ để định hướng, không
+   phải khẳng định.
+3. **Không nâng cấp tại chỗ được.** `rc_ptr` → `arc_ptr` không thể là bitcast (counter khác kích
+   thước), cũng không thể là "bật cờ nguyên tử" trên control block cũ: luồng khác đã có thể
+   đang đọc nó bằng đếm thường. Nên chuyển đổi chỉ có thể là cấp control block mới + copy `T` +
+   giảm `rc_ptr` cũ — một lần cấp phát và một lần copy, **mất identity** của object. Đó chính là
+   lý do §3.1 nói `rc_ptr` không bao giờ ra biên: đưa nó sang thread khác là bài toán thiết kế,
+   không phải một phép cast.
+
+**Vì sao chưa chốt `arc_ptr` thay vì viết trước cho đủ bộ.** Luật của kho: không có khẳng định
+nào không kiểm được. Thứ tự bộ nhớ sai chỉ lộ dưới tranh chấp thật, mà hôm nay không có `spawn`
+để tạo tranh chấp — nên viết `arc_ptr` bây giờ là viết một đặc tả **không thể phản chứng**: đúng
+hay sai đều xanh. Đó đúng là loại tài liệu mà cả kho này đang chống lại.
+
+**Điều kiện mở (A8):**
+
+1. Vyn có `spawn`/`thread`, hoặc một API chia sẻ object giữa hai luồng thật.
+2. Có test hai luồng cùng `clone`/`drop` một `arc_ptr` nhiều lần, chạy dưới TSan, **và** một
+   biến thể cố ý sai (đếm thường thay vì `acq_rel`) phải bị TSan bắt. Nếu biến thể sai vẫn xanh
+   thì test không đo được gì — cùng quy tắc "trường hợp âm" ở `VERIFY.md` §6.
+3. Chốt bố cục 8+8 và thứ tự bộ nhớ thành bảng có số đo, thay dòng `CHUA CHOT` ở §3.2.
+
+Cho đến lúc đó, mọi chỗ nói `arc_ptr` trong tài liệu này là **dự phóng có điều kiện**, không
+phải hợp đồng.
 
 ## 4. Hợp đồng cấp phát và giải phóng
 
@@ -263,7 +309,7 @@ Quy tắc O6 nói gọn: **slot 0 của vftable là `??_G`**, và Vyn phải ph�
 | **borrow** | `T*`, `T&`, `&T` | bên sở hữu | có, 0 chi phí |
 | **transfer** | `unique_ptr<T>` (1 từ) | bên nhận, bằng `operator delete` | có (recipe §2.2) |
 | **adopt** | `unique_ptr<T, D>` (2 từ) | bên nhận, bằng `D` | có, deleter ở word 0 |
-| **share** | `arc_ptr<T>` (2 từ) | control block của Vyn | **không** (O5) — qua hàm helper |
+| **share** | `arc_ptr<T>` — **chưa chốt** (§3.4) | control block của Vyn | **không** (O5) — qua hàm helper |
 
 ## 7. Không tương thích — và thay bằng gì
 
@@ -271,7 +317,7 @@ Số đo từ `python theory/std_survey.py` (15 kiểu, x64/x86):
 
 | Kiểu C++ | x64 | Trivial copy/dtor | Vì sao không bitcast | Ở biên dùng gì |
 |---|---|---|---|---|
-| `shared_ptr<T>` | 16 B | không/không | control block là của MSVC; 1 vs 2 khối (§2.4) | `arc_ptr<T>` + hàm helper phía C++ (không bitcast) |
+| `shared_ptr<T>` | 16 B | không/không | control block là của MSVC; 1 vs 2 khối (§2.4) | `unique_ptr<T>` + copy, hoặc hàm helper phía C++ — **chưa** có kiểu Vyn tương ứng (§3.4) |
 | `function<Sig>` | **64 B** | không/không | SBO khác nhau theo target (x86: 40 B) | cặp `{fn, env}` 2 từ, hoặc con trỏ hàm C |
 | `map<K,V>` | 16 B | không/không | node đỏ-đen, allocator node | `span<pair<K,V>>` hoặc copy |
 | `unordered_map<K,V>` | 64 B | không/không | 64 B cấu trúc ẩn (bucket list) | như trên |
@@ -287,11 +333,11 @@ bảng, nhưng cái thiếu là ngữ nghĩa node/allocator, không phải kích
 
 - `unique_ptr<T, D>` **gấp đôi** kích thước `unique_ptr<T>` (16 vs 8 B ở x64). Vì vậy nó chỉ ở biên, không
   lan vào kiểu nội bộ — nếu không, mọi container của Vyn sẽ to gấp đôi.
-- `rc_ptr`/`arc_ptr` một khối làm `ptr` không còn trỏ tới đầu khối cấp phát ⇒ không thể
+- `rc_ptr` một khối làm `ptr` không còn trỏ tới đầu khối cấp phát ⇒ không thể
   `realloc`/`free` trực tiếp; mọi đường giải phóng phải đi qua control block.
-- `arc_ptr<T>` **không** bit-tương thích `std::shared_ptr` ⇒ mỗi lần trao object có
-  bộ đếm cho C++ cần một hàm helper phía C++ (`std::shared_ptr<T>(raw, deleter)`). Đó là một lời
-  gọi hàm, không phải một phép cast — chi phí này phải được tính vào số đo FFI ở
+- Kiểu đếm tham chiếu của Vyn **không** bit-tương thích `std::shared_ptr` ⇒ mỗi lần trao object
+  có bộ đếm cho C++ cần một hàm helper phía C++ (`std::shared_ptr<T>(raw, deleter)`). Đó là một
+  lời gọi hàm, không phải một phép cast — chi phí này phải được tính vào số đo FFI ở
   `ABI-CALL-COST.md`, không được giấu.
 
 ## 9. Kế hoạch kiểm chứng
@@ -309,7 +355,8 @@ Kết quả hôm nay:
     47/47 kiem tra dat
 
 Điều script **không** chứng minh: rằng Vyn đã hiện thực đúng các quy tắc này — hôm nay Vyn chưa
-có `unique_ptr`/`rc_ptr`/`arc_ptr` nào. Đây là **đặc tả**, không phải báo cáo hiện trạng.
+có `unique_ptr`/`rc_ptr` nào, và `arc_ptr` chưa nằm trong hợp đồng (§3.4). Đây là **đặc tả**,
+không phải báo cáo hiện trạng.
 
 ## 10. Tái lập
 

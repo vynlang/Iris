@@ -153,6 +153,31 @@ Khi in `30/30 dong dat` thì A1+A2 xong. Script thoát mã 1 khi còn dòng đ�
 chốt xong — không cần làm gì thêm
 ([STRING-VEC-ABI.md](stdlib/STRING-VEC-ABI.md) S1–S14, [OWNERSHIP-ABI.md](stdlib/OWNERSHIP-ABI.md) O1–O10).
 
+### 4.1 Còn kiểu nào phải triển khai
+
+Bảng này trả lời câu "viết gì tiếp", không phải "đặc tả gì tiếp". Cột **chặn** là thứ phải xong
+**trước** khi viết kiểu đó; ô trống nghĩa là làm được ngay hôm nay.
+
+| Kiểu | Đặc tả | Chặn | Ghi chú |
+|---|---|---|---|
+| `string_view`, `span<T>`/`slice<T>`, `optional<T>` (`T` trivial), `pair` | ✅ chốt | — | Chỉ là bố cục + method, **không cấp phát**. Làm ngay được, không cần V hay A |
+| `unique_ptr<T>`, `unique_ptr<T,D>` | ✅ chốt (O1–O10) | **V2** | Drop glue phải gọi `operator delete`; `delete` chỉ có trong `unsafe` (§3 O7) |
+| `rc_ptr<T>` | ✅ chốt (O4/O5) | **V2** | Drop glue giảm counter rồi giải phóng khối; **không** cần thread, chỉ `arc_ptr` mới cần |
+| `string` | ✅ chốt (S1–S14) | **V2** | Bitcast trên Windows; Linux cần thunk `cap` (S11). Thunk chỉ viết khi có đường gọi C++ |
+| `vector<T>` (`T` trivial) | ✅ chốt | **V2** | Giải phóng buffer trong drop glue |
+| `vector<T>` (`T` không trivial) | ✅ chốt (S1) | **V2+V3+V4** | Cần gọi dtor phần tử + move ctor |
+| `Map`, `HashMap`, `HashSet`, `Deque` | ✅ chốt "**không** interop" (§S2) | **V2** (node) | Thuần Vyn, không hứa ABI; làm song song được |
+| `arc_ptr<T>` | ⚪ A8, có điều kiện | thread + TSan | Không viết trước (NEXT-STEPS §3) |
+| `rt.__vyn_file` | ❌ **chưa có đặc tả** | quyết định | Nằm trong 7 kiểu chạm ABI của Olympia (§2.3) nhưng Iris chưa mô tả |
+| `optional<T>`/`expected<T,E>` **ở biên** | ❌ chưa chốt | quyết định | §7 ghi "không bitcast"; Olympia lại đòi layout khớp C++ (O6) — hai câu này phải gặp nhau |
+| `unique_ptr<T[]>`, `weak` của `rc_ptr` | ❌ chưa có đặc tả | quyết định | Cùng bố cục 1 từ nhưng deleter/ngữ nghĩa khác — đừng suy ra từ `unique_ptr<T>` |
+
+Ba dòng `❌` là **lỗ đặc tả**, không phải lỗi triển khai: chúng chưa có số đo nên chưa được phép
+viết thành hợp đồng. `hash_set` và `rt.__vyn_file` nằm trong danh sách 7 kiểu của Olympia
+(§2.3: `vector`, `string`, `hash_map`, `hash_set`, `slice`, `unique_ptr`, `optional`/`expected`,
+`rt.__vyn_file`) — Iris đã phủ `vector`, `string`, `slice` (`span`), `unique_ptr`; còn lại là
+việc của một đợt sau, khi Olympia mở ABI.
+
 **S2 không hứa interop vì có lý do đo được:** `map` 16 B và `unordered_map` 64 B trông dễ
 bitcast nhất trong bảng, nhưng cái thiếu là ngữ nghĩa node/allocator, không phải kích thước
 (`OWNERSHIP-ABI.md` §7). Hình dạng đơn giản không phải giấy phép.

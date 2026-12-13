@@ -202,6 +202,8 @@ trường hợp âm: `use(int)` và `use(MyBig)` phải ra **hai** symbol khác 
 
     // Tra ve: 0 = khong phai aggregate; 1 = di trong thanh ghi (co the nhieu slot);
     //         2 = ptr;  3 = byval (x86).
+    // CAN THEM: 2 co rieng — trivially_copyable (Itanium) va has_user_ctor (MSVC),
+    // xem khoi canh bao o §5.5. Thieu mot co la sai im lang o mot nen.
     long agg_class(AType t) { ... }
     long agg_slots(AType t) { ... }   // so slot thanh ghi (x64: 1; x86: size/4)
 
@@ -234,6 +236,20 @@ một hàm `emit_call_arg`.
 - `size ∈ {1,2,4,8}`: hàm trả `i8`/`i16`/`i32`/`i64` **tương ứng kích thước**, không phải lúc
   nào cũng `i64`. Cách rẻ nhất: giữ struct trong `alloca`, `load` đúng kiểu đó từ đó.
 - còn lại (3,5,6,7, >8): `ret void`, mọi `return expr` phải `store` vào con trỏ `sret`.
+
+> **Cạm bẫy đã đo — quy tắc "8 byte thì trả `i64`" là SAI cho `optional`/`expected`.**
+> MSVC phân loại **trả về** theo POD (*trivially copyable* **và** không có ctor/dtor do người dùng
+> định nghĩa), còn Itanium theo *trivially copyable*. `std::optional<int>` thoả vế đầu của Itanium
+> nhưng trượt vế sau của MSVC, nên cùng 8 byte mà **Itanium trả `i64`, MSVC trả `sret`**.
+> Vì vậy `agg_class` cần **hai cờ riêng**, không phải một:
+>
+> | cờ | hệ quả |
+> |---|---|
+> | `trivially_copyable` | Itanium: thanh ghi; và được `memcpy` |
+> | `has_user_ctor` | MSVC: `sret` khi **trả về** (tham số vẫn vào thanh ghi) |
+>
+> `optional`/`expected` phải bật **cả hai**. Chỉ bật một là hỏng im lặng ở một nền — không lỗi
+> biên dịch, không lỗi link. Bảng đo và fixture canh: [EXPECTED-ABI.md](EXPECTED-ABI.md) §5, §10.
 
 ### 5.6 x86
 

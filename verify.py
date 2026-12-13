@@ -156,7 +156,11 @@ def check_script(script: str, want: str) -> tuple:
         # `windows-latest` co the chay MSVC PREVIEW (vd 14.52). clang tu choi STL
         # preview bang "STL1000", va do la gioi han cua clang chu khong phai cua
         # tai lieu — giong `linux_std` bo qua khi khong co Linux.
-        if 'error STL1000' in out or "Unexpected STL version" in out:
+        # Ba dang thong bao cua cung mot nguyen nhan (STL preview tren runner):
+        # clang tu choi bang "STL1000", hoac header tu static_assert qua
+        # _EMIT_STL_ERROR (in ra "error 1000"), hoac clang bao version mismatch.
+        if any(s in out for s in ("error STL1000", "Unexpected STL version",
+                                  "_EMIT_STL_ERROR", "error 1000")):
             return None, "MSVC preview tren runner (STL1000) — khong kiem duoc o day"
         bad = [l for l in out.splitlines() if re.search(r"\b(?:FAIL|loi|error)\b", l, re.I)][:6]
         if bad:

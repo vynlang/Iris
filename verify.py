@@ -292,7 +292,7 @@ CLAIMS = [
     ("linux_doc", "bang Linux trong ABI-MAP §2.5 khop so do lai", "ld"),
     ("exception", "chinh sach exception o bien do duoc (6 kiem tra)", "exc"),
     ("sexp", "mo hinh try vs expected do duoc (6 kiem tra)", "sexp"),
-    ("expected", "bo cuc optional/expected do duoc (5 kiem tra)", "exp"),
+    ("expected", "ABI optional/expected tren MSVC va Itanium (15 kiem tra)", "exp"),
 ]
 
 # Khang dinh doc lap voi MSVC: tren nen khong co cl.exe thi van phai chay.

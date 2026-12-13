@@ -1,111 +1,318 @@
-# ABI của `optional<T>` / `expected<T,E>` — kiểu tiếp theo
+# ABI của `optional<T>` và `expected<T,E>` — MSVC và Itanium
 
-> **Trạng thái: đo xong bố cục, đề nghị chốt có điều kiện.** Đây là kiểu tiếp theo sau
-> `string`/`vector`/`span`/`unique_ptr` vì **mô hình lỗi đang đứng trên nó**: `shim` ở biên trả
-> `sexpected`, `try` lan truyền trên nó, và `SEXP-MODEL.md` đo được thuế theo tầng của nó. Không
-> có bố cục thì mọi kết luận về lỗi chỉ là một nửa.
+> **Trạng thái: đặc tả đề nghị, đã đo trên 3 trong 4 nền.** Bố cục khớp **từng byte** giữa MSVC STL
+> và libstdc++; calling convention **khác nhau ở ba chỗ** (§4), trong đó chỗ nguy hiểm nhất là
+> **trả về của object 8 B** — nó lệch vì hai ABI dùng hai vị từ phân loại khác nhau (§5), và nếu
+> bỏ qua thì lời gọi biên sai **im lặng**, không lỗi biên dịch, không lỗi link.
 >
-> Đo bằng `theory/expected_layout.py` — claim `expected` (5/5), cả Windows và Linux.
+> Đo bằng `theory/expected_layout.py` — claim `expected`, **15/15**, chạy trên cả Windows và Linux.
+> Kiểu này đứng trước `function<Sig>`/`variant` vì **mô hình lỗi đã ban hành dựa trên nó**
+> ([ERROR-MODEL.md](ERROR-MODEL.md), [SEXP-MODEL.md](SEXP-MODEL.md)).
 
-## 1. Vì sao kiểu này, không phải kiểu khác
+## 0. Chốt trước, giải thích sau
 
-Ba dòng trong [DESIGN-BACKLOG.md](DESIGN-BACKLOG.md) §1 đang mở; `optional`/`expected` là dòng
-duy nhất **chặn một quyết định đã ban hành** (chính sách lỗi), và đang có **hai câu mâu thuẫn**:
+| # | Quyết định | Căn cứ |
+|---|---|---|
+| 1 | Vyn có **một** bố cục cho `optional<T>` và `expected<T,E>`, dùng chung cả bốn nền | payload @0, tag byte ngay sau payload — đo được **giống nhau** trên MSVC STL và libstdc++ |
+| 2 | **Được bitcast** sang `std::optional`/`std::expected` **chỉ khi** `T`/`E` trivial **và** 6 điều kiện §7 xanh | đó là toàn bộ nội dung §7, không phải "vì giống `sizeof`" |
+| 3 | Ngoài điều kiện đó: **chuyển bằng hàm** ở biên, không bitcast | §8 |
+| 4 | Vyn phải phát `optional`/`expected` là kiểu **trivially copyable NHƯNG có default ctor do người dùng** — đúng hai tính chất của `std::optional`, không phải một | §5 — thiếu một trong hai là sai **im lặng** trên một trong hai nền |
+| 5 | Tên kiểu của Vyn là **`optional<T>` / `expected<T,E>`** (bỏ tiền tố `std::`, như `string`/`vector`) | S-spec; `sexpected` trong `SEXP-MODEL.md` chỉ là tên nháp của bài đo |
 
-- O6 (Olympia) đòi bố cục khớp C++ để bitcast;
-- `OWNERSHIP-ABI.md` §7 lại ghi "không bitcast".
+Điều **không** được suy ra từ tài liệu này: "giống `sizeof` thì bitcast được". Giống `sizeof` là
+điều kiện **cần**, không phải điều kiện **đủ** — §5 và §7 nói phần còn lại.
 
-Đó không phải bất đồng quan điểm — đó là **thiếu số đo**. Tài liệu này đo trước, rồi mới chọn.
+## 1. Phạm vi và cách đo
 
-`function<Sig>` và `variant` cũng mở, nhưng không chặn quyết định nào đã có; `unique_ptr<T[]>`
-chỉ là biến thể của một kiểu đã chốt. `optional`/`expected` đứng trước vì **mọi API có thể lỗi**
-đều đi qua nó.
+Đo trên bốn tổ hợp; **ba tổ hợp đo được, một tổ hợp không**:
 
-## 2. Đo được gì
+| Nền | STL | Công cụ | Đo được |
+|---|---|---|---|
+| MSVC x64 | MSVC STL 14.51 | `cl.exe` 19.51 **và** `clang++ 21` (đối chiếu chéo) | ✅ |
+| MSVC x86 | MSVC STL 14.51 | `cl.exe` 19.51 (`vcvars32`) **và** `clang++ --target=i686-pc-windows-msvc` | ✅ |
+| Itanium x64 | libstdc++ 12 | `g++ 12.2.0` **và** `clang++ 21.1.8` | ✅ |
+| Itanium x86 | libstdc++ 12 | — | ❌ **chưa đo**: máy này không có header 32-bit (`g++-multilib` chưa cài). Không suy diễn từ x64 |
 
-Cùng một chương trình, biên dịch bằng clang++ 21 trên hai target; đọc byte của object ở hai trạng
-thái (có giá trị / rỗng-lỗi), không dựa vào header.
+Phép đo gồm ba nhóm độc lập: **Z** bố cục (đọc byte của object ở hai trạng thái, không đọc header),
+**M** mangling (đọc symbol thật trong IR), **C** calling convention (đọc thuộc tính tham số trong IR,
+rồi xác nhận lại bằng assembly của `cl.exe`/`g++` — không chỉ tin clang).
 
-### 2.1 Windows x64 (MSVC STL, `cl.exe` 19.51)
+## 2. Bố cục
 
-| Kiểu | `sizeof` | `alignof` | payload | tag | quy ước |
+### 2.1 Quy tắc (normative)
+
+```
+optional<T>      :  [ union U ][ tag: 1 byte ]  + padding tới alignof(U)
+expected<T,E>    :  [ union U ][ tag: 1 byte ]  + padding tới alignof(U)
+expected<void,E> :  [ union U ][ tag: 1 byte ]  + padding tới alignof(U)     (U chỉ còn E)
+
+U = kiểu union của { T } (optional) hoặc { T, E } (expected)
+    với expected<void,E>, U = { E }
+
+alignof(kết quả) = alignof(U)
+sizeof(kết quả)  = round_up(sizeof(U) + 1, alignof(U))
+offset(tag)      = sizeof(U)          ← ngay sau payload, không căn chỉnh
+```
+
+Tag là **một byte**, nằm ở offset `sizeof(U)` — **không** căn chỉnh theo `alignof(U)`. Đó là lý do
+`optional<int>` có `sizeof = 8` (4 payload + 1 tag + 3 padding) chứ không phải 5.
+
+### 2.2 Đo được (giống hệt nhau trên MSVC STL và libstdc++)
+
+| Kiểu | `U` | tag | `sizeof` | `alignof` |
+|---|---|---|---|---|
+| `optional<int>` | 4 | @4 | **8** | 4 |
+| `optional<P3>` (`{int; char;}`, 8 B) | 8 | @8 | **12** | 4 |
+| `optional<T12>` (`{int;int;int;}`, 12 B) | 12 | @12 | **16** | 4 |
+| `optional<Big16>` (16 B) | 16 | @16 | **24** | 8 |
+| `expected<int,int>` | 4 | @4 | **8** | 4 |
+| `expected<Big16,int>` | 16 | @16 | **24** | 8 |
+| `expected<int,Big16>` (E **lớn hơn** T) | 16 | @16 | **24** | 8 |
+| `expected<void,int>` | 4 | @4 | **8** | 4 |
+
+Ba dòng đáng chú ý:
+
+- `optional<P3>` = **12 B** — công thức đúng cả khi `T` đã có padding nội bộ;
+- `expected<int,Big16>` = **24 B**, `E` ở offset 0 — kích thước union là `max(sizeof T, sizeof E)`,
+  **không** phải `sizeof T`;
+- `expected<void,int>` = **8 B**, chỉ có `E`; trạng thái "có value" là tag = 1 với 4 byte payload
+  **không xác định** (đo được: MSVC để `f6 7f 00 00`, libstdc++ để `00 00 00 00` — **không** được
+  đọc, và **không** được so sánh bằng `memcmp` khi có value).
+
+Hai hiện thực STL độc lập chọn **cùng một bố cục** cho cả 8 trường hợp. Đó là lý do bố cục Vyn
+không phải "chép của MSVC" mà là **bố cục rẻ nhất** tình cờ trùng cả hai.
+
+### 2.3 Vì sao không tự nghĩ ra bố cục khác
+
+Bố cục trên là kết quả tất yếu của bốn ràng buộc: payload phải ở offset 0 (để bitcast/không copy),
+tag phải ngoài payload (để `T` không bị "mượn" một giá trị làm cờ), tag 1 byte (để không tốn word),
+và tag ngay sau payload (để không có lỗ hổng). Muốn khác thì phải thêm word hoặc phá `T` — cả hai
+đều tệ hơn.
+
+## 3. Tag: ngữ nghĩa và bất biến
+
+| Giá trị tag | `optional<T>` | `expected<T,E>` / `expected<void,E>` |
+|---|---|---|
+| `1` | có giá trị; `T` hợp lệ ở offset 0 | có value; `T` hợp lệ ở offset 0 |
+| `0` | rỗng; payload **không xác định** | có error; `E` hợp lệ ở offset 0 |
+
+Đo được trên cả hai nền: `1` = value, `0` = rỗng/error — **cùng chiều** ở `optional` và `expected`,
+nên một hàm kiểm tag dùng chung được cho cả hai.
+
+Bất biến bắt buộc:
+
+1. Mọi byte khác tag và payload là **padding không xác định** — không được copy bằng `memcmp`
+   để so sánh, không được ghi ra đĩa rồi đọc lại như thể ổn định.
+2. Khi tag = 1 và `T` là `void` (`expected<void,E>`), vùng 4 byte đầu **không xác định** — không đọc.
+3. Tag của một object hợp lệ **không bao giờ** mang giá trị khác 0/1. Byte nào khác 0 và khác 1 là
+   object hỏng, không phải "phiên bản mới".
+
+## 4. Calling convention — chỗ hai nền **khác nhau**
+
+Đây là phần quan trọng nhất của tài liệu, và là phần một bảng `sizeof` không nói được.
+
+### 4.1 Bảng đo được
+
+| Kiểu | `sizeof` | MSVC x64 (tham số) | Itanium x64 (tham số) | MSVC x64 (trả về) | Itanium x64 (trả về) |
 |---|---|---|---|---|---|
-| `optional<int>` | 8 | 4 | @0 (4 B) | @4 | 1 = có, 0 = rỗng |
-| `optional<Big>` (16 B) | 24 | 8 | @0 (16 B) | @16 | 1 = có, 0 = rỗng |
-| `expected<int,int>` | 8 | 4 | @0 (4 B) | @4 | 1 = value, 0 = error |
-| `expected<Big,int>` | 24 | 8 | @0 (16 B) | @16 | 1 = value, 0 = error |
+| `optional<int>` | 8 | **thanh ghi** (`i64`, RCX) | **thanh ghi** (`i64`, RDI) | **bộ nhớ** (hidden ptr) | **RAX** |
+| `expected<int,int>` | 8 | **thanh ghi** | **thanh ghi** | **bộ nhớ** | **RAX** |
+| `optional<T12>` | 16 | **bộ nhớ** (ptr) | **2 thanh ghi** (RDI:RSI) | **bộ nhớ** | **RAX:RDX** |
+| `optional<Big16>` | 24 | **bộ nhớ** (ptr) | **bộ nhớ** (`byval`) | **bộ nhớ** | **bộ nhớ** |
+| `expected<void,int>` | 8 | **thanh ghi** | **thanh ghi** | **bộ nhớ** | **RAX** |
 
-### 2.2 Linux x86_64 (libstdc++ 12, Itanium)
+Ba điểm lệch:
 
-**Giống hệt bảng trên**, từng byte một. Đây là kết quả đáng chú ý: hai hiện thực STL độc lập
-(MSVC STL và libstdc++) chọn **cùng một bố cục** cho hai kiểu này khi `T`/`E` trivial.
+1. **Trả về 8 B**: MSVC dùng **hidden pointer**, Itanium dùng **RAX**. Cùng bố cục, cùng `sizeof`,
+   **khác convention**.
+2. **16 B**: MSVC chuyển qua **bộ nhớ**, Itanium qua **2 thanh ghi**.
+3. **24 B**: cả hai qua bộ nhớ, nhưng MSVC dùng con trỏ thường, Itanium dùng `byval` (callee được
+   sửa bản sao của mình).
 
-### 2.3 Hình dạng tổng quát (đo được, không suy diễn)
+Với object 8 B, vị trí tag **trong thanh ghi** là byte 4 (bit 32..39): `cl.exe` sinh
+`mov rdx, rcx / shr rdx, 32 / test dl, dl`, `g++` sinh `mov rdi, rax / shr $32, rax / testb %al, %al`.
+Tức upstream **không** che payload — nhưng cũng **không** hứa thứ tự này; nó là hệ quả của bố cục §2.
 
-```
-optional<T>:   [ payload T ][ bool has_value ]   + padding
-expected<T,E>: [ union { T value; E error; } ][ bool has_value ] + padding
+### 4.2 MSVC x86 (đo được)
 
-tag  = 1  →  optional có giá trị / expected có value
-tag  = 0  →  optional rỗng      / expected có error
-```
-
-`sizeof` = `round_up(max(sizeof T, sizeof E) + 1, alignof)`, tag nằm **ngay sau payload**.
-Đúng với `int` (8 B) và `Big` 16 B (24 B) trên cả hai nền; **chưa** đo `T` có padding, `E` lớn
-hơn `T`, hay `expected<void,E>`.
-
-## 3. Đề nghị: một bố cục, hai đường
-
-### 3.1 Bố cục của Vyn
-
-`optional<T>` và `expected<T,E>` của Vyn dùng **đúng** hình dạng §2.3 — không phải vì "C++ làm
-thế", mà vì nó là bố cục rẻ nhất (payload ở offset 0, tag 1 byte, không thêm word) và đã khớp
-trên hai nền.
-
-### 3.2 Khi nào được bitcast
-
-Bitcast sang `std::optional<T>` / `std::expected<T,E>` **chỉ khi cả bốn**:
-
-1. `T` và `E` **trivially copyable + trivially destructible**;
-2. `sizeof`, `alignof`, offset payload và offset tag khớp — kiểm bằng `static_assert` trong fixture,
-   không bằng niềm tin;
-3. chỉ dùng để **truyền/nhận by value** qua biên, không gọi method của `std` trên object đó;
-4. tag đúng quy ước 1 = value/có, 0 = error/rỗng (đo được; nếu STL đổi, fixture đỏ ngay).
-
-Nếu một điều kiện trượt — `T`/`E` không trivial, hoặc bố cục lệch — **chuyển bằng hàm**:
-copy/move payload + tag, như mô hình `shim` trong `SEXP-MODEL.md`.
-
-### 3.3 Hệ quả cho mô hình lỗi
-
-- Trong `SEXP-MODEL.md`, `shim` phải chuyển `std::expected` → `Sex` **mỗi lời gọi biên**. Với
-  `T`/`E` trivial, bitcast **xoá** phép chuyển đó: bớt ~2 ns trên chuỗi 3 tầng (phần "cửa khẩu").
-- **Thuế theo tầng vẫn còn**: mỗi khung vẫn kiểm tag + rẽ nhánh. Bitcast không làm `try` rẻ hơn
-  trong thân hàm Vyn; nó chỉ bỏ conversion ở biên.
-- Vì vậy kết luận "bỏ unwinding, giữ `try` lan truyền" **không đổi**, nhưng giá của shim trong
-  `ERROR-MODEL.md` §5.1 phải đọc lại: phần conversion có thể về 0, phần thuế theo tầng thì không.
-
-## 4. Điều chưa đo — và không được giả vờ đã đo
-
-| Việc | Vì sao quan trọng |
+| | Kết quả |
 |---|---|
-| `T`/`E` **không trivial** (dtor, copy/move ctor) | bitcast sai; phải gọi ctor/dtor của C++, tức cần V2 + move ctor |
-| `expected<void, E>` | không có payload; tag ở đâu, `sizeof` 1 hay 8? |
-| `T` có padding / `E` lớn hơn `T` | công thức §2.3 có thể sai; tag có thể dời |
-| `std::expected` của libc++ (macOS) | chưa có nền thứ ba; đừng hứa "mọi STL" |
-| calling convention của aggregate 8/24 B | đã có quy tắc chung (MSVC x64: >8 B qua hidden pointer; Itanium x64: >16 B `sret`) nhưng **chưa** thêm fixture cho đúng hai kiểu này |
-| ABI ổn định giữa phiên bản STL | MSVC STL có thể đổi layout giữa toolset; fixture phải chạy lại, không chỉ tin bảng |
+| Tham số | **luôn** trên stack, by value (`byval` trong IR) |
+| Trả về | **luôn** hidden pointer (`sret`), kể cả 8 B |
+| Tag | byte ở offset 4, xác nhận bằng asm: `cmp BYTE PTR _x$[esp], al` |
 
-## 5. Việc phải làm để "chốt"
+### 4.3 Itanium x86
 
-1. Thêm 2 hình dạng vào `abi_fixtures.py`: `optional<int>`, `expected<int,int>` — **cả hai nền**,
-   đạt 30/30 trước khi đổi trạng thái dòng backlog.
-2. `static_assert` bốn điều kiện §3.2 vào fixture (không chỉ vào tài liệu).
-3. Đo tiếp `expected<void,E>` và `T` 3–7 B (có padding) — quyết định công thức tổng quát.
-4. Sau đó mới sửa O6: "khớp C++ khi trivial và khớp số đo; ngoài ra chuyển bằng hàm".
+**Chưa đo.** Không có header libstdc++ 32-bit trên máy này. Đừng suy ra từ x64: Itanium x86 dùng
+**luôn** `sret` cho kiểu lớp (khác x64), nhưng đó là điều *phải đo*, không phải điều *được suy ra*.
 
-## 6. Kiểu tiếp theo sau kiểu này
+## 5. Phân loại kiểu — chỗ dễ sai nhất
 
-`function<Sig>` / callback — vì nó là **cơ chế**, không chỉ là kiểu: SBO 64 B (MSVC) / 40 B
-(x86) không chuẩn hoá, và `std::function` gọi qua con trỏ thành viên. Nó phụ thuộc chính sách
-"con trỏ hàm & con trỏ thành viên" ([DESIGN-BACKLOG.md](DESIGN-BACKLOG.md) §2), nên phải làm
-**sau** khi bố cục lỗi đã đứng.
+Bố cục giống nhau **không** làm hai ABI truyền tham số giống nhau. Chúng dùng **hai vị từ khác
+nhau**, và `optional`/`expected` nằm đúng khe giữa hai vị từ đó.
+
+### 5.1 Đo được: bốn kiểu, ba hành vi
+
+| Kiểu (8 B) | trivially copyable | default ctor người dùng | MSVC tham số | MSVC trả về | Itanium tham số | Itanium trả về |
+|---|---|---|---|---|---|---|
+| `struct S8 {int;int;}` | ✅ | ❌ | thanh ghi | **RAX** | thanh ghi | **RAX** |
+| `struct NC8 {NC8(); NC8(const NC8&); int;int;}` | ❌ | ✅ | bộ nhớ | **sret** | bộ nhớ | **sret** |
+| `struct UD {UD() {} int;int;}` | ✅ | ✅ | thanh ghi | **sret** | thanh ghi | **RAX** |
+| `std::optional<int>` / `expected<int,int>` | ✅ | ✅ | thanh ghi | **sret** | thanh ghi | **RAX** |
+
+Hai dòng cuối **giống hệt nhau**, và đó là cả câu chuyện.
+
+### 5.2 Hai vị từ
+
+- **Itanium** phân loại theo **trivial-copyable** (và kích thước): `UD` và `optional<int>` đều
+  trivial-copyable ⇒ cả hai đi RAX. `NC8` không ⇒ bộ nhớ.
+- **MSVC** phân loại **trả về** theo **POD** (trivially copyable **và** không có ctor/dtor nào do
+  người dùng định nghĩa): `UD` có default ctor ⇒ **sret**; `S8` không ⇒ RAX.
+  Phân loại **tham số** thì vẫn theo trivial-copyable ⇒ `UD` vào thanh ghi.
+
+⇒ **Lệch ở đúng một ô: trả về của kiểu "trivially copyable + có default ctor người dùng".**
+Đó chính xác là hình dạng của `std::optional` và `std::expected`. Cùng 8 B, cùng bố cục, cùng
+tham số thanh ghi — **khác chỗ trả về**.
+
+### 5.3 Hệ quả bắt buộc cho `ivyc`
+
+Vyn phải phát một kiểu có **đồng thời** hai tính chất:
+
+| Nếu Vyn phát | Itanium | MSVC |
+|---|---|---|
+| aggregate trivial (như `S8`) | ✅ đúng (RAX) | ❌ **sai**: Vyn trả RAX, C++ mong `sret` |
+| lớp không trivial-copy (như `NC8`) | ❌ **sai**: Vyn chuyển bằng tham chiếu | ✅ đúng (sret) — nhưng vô tình |
+| **trivially copyable + default ctor người dùng** (như `UD`) | ✅ đúng | ✅ đúng |
+
+Chỉ dòng thứ ba đúng trên **cả hai** nền. Nghĩa là bảng phân loại của [HANDOFF-G2-G4.md](HANDOFF-G2-G4.md)
+cần **hai cờ riêng** cho `optional`/`expected`, không phải một:
+
+- `trivially_copyable = true` → Itanium dùng thanh ghi, và copy được bằng `memcpy`;
+- `has_user_ctor = true` → MSVC dùng `sret` khi trả về.
+
+Kiểu nào chỉ có một trong hai cờ sẽ hỏng ở một nền, **không có lỗi biên dịch và không có lỗi link**.
+
+## 6. Mangling
+
+### 6.1 Đo được (symbol thật)
+
+| Khai báo | MSVC | Itanium |
+|---|---|---|
+| `int take_opt_i(std::optional<int>)` | `?take_opt_i@@YAHV?$optional@H@std@@@Z` | `_Z10take_opt_iSt8optionalIiE` |
+| `int take_exp_ii(std::expected<int,int>)` | `?take_exp_ii@@YAHV?$expected@HH@std@@@Z` | `_Z11take_exp_iiSt8expectedIiiE` |
+| `int take_exp_v(std::expected<void,int>)` | `?take_exp_v@@YAHV?$expected@XH@std@@@Z` | `_Z10take_exp_vSt8expectedIviE` |
+| `std::optional<int> make_opt_i()` | `?make_opt_i@@YA?AV?$optional@H@std@@XZ` | `_Z10make_opt_iv` |
+
+Điểm phải nhớ:
+
+1. `void` trong template: **`X`** (MSVC) / **`v`** (Itanium) — `?$expected@XH@std@@` ↔ `St8expectedIviE`.
+2. `expected<void,int>` **không** dùng chung symbol với `expected<int,int>` — hai đối tượng khác nhau.
+3. **MSVC mã hoá kiểu trả về trong symbol, Itanium thì không.** `std::optional<int> f()` và
+   `int f()` cho **cùng** `_Z1fv` trên Linux ⇒ đổi kiểu trả về là **link thành công** và hỏng lúc
+   chạy trên Linux, nhưng là lỗi link trên Windows. Đây là lý do phải có fixture đối chiếu symbol,
+   không chỉ kiểm giá trị.
+4. Tên của Vyn là `vyn::optional<T>`/`vyn::expected<T,E>` — **khác namespace**, nên không đụng
+   `std::` khi cùng tồn tại trong một binary.
+
+### 6.2 Chưa đo
+
+- `expected<T&>` (nếu Vyn cho phép) — chưa có trong STL, không có gì để đối chiếu.
+- `optional<T>` với `T` là con trỏ thành viên, hoặc `T` là chính `expected<...>` lồng nhau.
+- Mangling khi `T` là kiểu Vyn không có tương đương C++ — theo định nghĩa không qua biên được.
+
+## 7. Điều kiện được bitcast (normative)
+
+Bitcast `vyn::optional<T>` ↔ `std::optional<T>` chỉ được phép khi **cả sáu** điều kiện xanh:
+
+| # | Điều kiện | Vì sao |
+|---|---|---|
+| B1 | `T` (và `E`) **trivially copyable** *và* **trivially destructible** | không trivial ⇒ Itanium chuyển sang tham chiếu ẩn, và không được bỏ qua ctor/dtor |
+| B2 | `sizeof`, `alignof` khớp | lệch ⇒ sai bố cục khi mảng hoặc khi truyền |
+| B3 | offset payload = 0 và offset tag = `sizeof(T)` khớp | lệch ⇒ đọc nhầm byte |
+| B4 | quy ước tag khớp (`1` = value, `0` = rỗng/error) | lệch ⇒ đảo nghĩa "thành công/thất bại" **im lặng** |
+| B5 | object chỉ được **truyền/nhận by value**, không gọi method của `std` trên nó, không lưu vào `std` container | method của `std` giả định bất biến nội bộ của nó |
+| B6 | cùng **một** phiên bản STL của cùng target; fixture xanh | MSVC STL đổi bố cục giữa các toolset là chuyện có thật |
+
+B1–B4 kiểm được **ngay trong mã**, không cần tin tài liệu:
+
+```cpp
+// fixture cho một cặp (T, E) cụ thể — phải biên dịch được trên CẢ HAI nền
+#include <optional>
+#include <expected>
+#include <type_traits>
+
+template <class T>
+struct vyn_optional {          // bố cục Vyn: payload @0, tag 1 byte @sizeof(T)
+    T          value;
+    unsigned char has_value;
+};
+
+template <class T>
+constexpr bool bitcast_ok() {
+    static_assert(std::is_trivially_copyable_v<T>);
+    static_assert(std::is_trivially_destructible_v<T>);
+    static_assert(sizeof(vyn_optional<T>) == sizeof(std::optional<T>));
+    static_assert(alignof(vyn_optional<T>) == alignof(std::optional<T>));
+    static_assert(offsetof(vyn_optional<T>, value) == 0);
+    static_assert(offsetof(vyn_optional<T>, has_value) == sizeof(T));
+    return true;
+}
+static_assert(bitcast_ok<int>());
+```
+
+B5 **không** kiểm được bằng `static_assert` — nó là luật viết mã, phải ghi trong review checklist.
+B6 là việc của `verify.py`, không phải của trình biên dịch.
+
+## 8. Khi không bitcast được: đường chuyển
+
+Bốn trường hợp, và cách xử lý **khác nhau** — đừng gộp:
+
+| Tình huống | Cách làm | Chi phí |
+|---|---|---|
+| `T`/`E` trivial, B1–B6 xanh | **bitcast**, không sinh mã | 0 |
+| `T`/`E` không trivial, **cùng ngữ nghĩa** | hàm chuyển: construct `std` từ `vyn` (gọi ctor), destruct đúng thứ tự | 1 lời gọi + ctor/dtor mỗi chiều |
+| Bố cục lệch (STL đổi, hoặc `T` lạ) | hàm chuyển theo từng field, **không** `memcpy` | 1 lời gọi + copy |
+| `expected<void,E>` | chuyển tag + `E`; **không** chuyển 4 byte không xác định | 1 lời gọi |
+
+Với mô hình lỗi: shim ở biên ([EXCEPTION-POLICY.md](EXCEPTION-POLICY.md)) trả `expected`, nên nếu
+B1–B6 xanh thì phần chuyển **biến mất**; nếu không, shim cộng thêm một lời gọi cho mỗi chiều.
+Đó là lý do [SEXP-MODEL.md](SEXP-MODEL.md) §4 là **cận trên** của chi phí biên.
+
+## 9. Điều cấm
+
+1. **Không** `memcmp` hai object để so sánh — padding và payload-khi-rỗng không xác định (§3.1).
+2. **Không** đọc payload khi tag = 0, và **không** đọc 4 byte đầu của `expected<void,E>` khi tag = 1.
+3. **Không** suy ra "bitcast được" từ `sizeof` — §5 đưa ra phản ví dụ đúng 8 B.
+4. **Không** giả định "8 B thì trả về trong thanh ghi" trên MSVC — `std::optional<int>` không.
+5. **Không** copy object qua `memcpy` khi `T` không trivial — mất ctor/dtor, hỏng dần.
+6. **Không** hứa ABI ổn định qua phiên bản STL mà không chạy lại fixture.
+7. **Không** trích số của tài liệu này cho Itanium x86 — chưa đo.
+
+## 10. Fixture phải thêm trước khi đổi trạng thái thành "chốt"
+
+1. `abi_fixtures.py`: `optional<int>`, `expected<int,int>` — **cả hai nền** (Windows + Linux),
+   đạt **30/30** trước khi chốt.
+2. `static_assert` §7 cho `(int,int)`, `(Big16,int)`, `(int,Big16)`, `(void,int)`.
+3. Fixture **phân loại**: một hàm C++ trả `std::optional<int>` được Vyn gọi, và một hàm Vyn trả
+   `expected<int,int>` được C++ gọi — trên MSVC, cả hai chiều phải dùng hidden pointer.
+4. Fixture **symbol**: đối chiếu `?$optional@H@std@@` / `St8optionalIiE` với symbol Vyn sinh ra.
+5. Chạy lần lượt với `_ITERATOR_DEBUG_LEVEL=0` và `=2` — MSVC STL đổi bố cục theo macro này ở
+   *một số* kiểu; nếu `optional`/`expected` đổi thì phải ghi thành ràng buộc build.
+
+## 11. Chưa đo — không được giả vờ
+
+| Việc | Vì sao |
+|---|---|
+| **Itanium x86** (cả bố cục lẫn convention) | không có header 32-bit trên máy này; x86 có thể dùng `sret` luôn |
+| **`T`/`E` không trivial** qua biên | bitcast **chắc chắn** sai; cần V2 + move ctor (G-a…G-c) |
+| **libc++** (macOS) | nền thứ ba; đừng hứa "mọi STL" |
+| `std::optional<T&>`, `expected<T&>` | chưa tồn tại trong STL |
+| `_ITERATOR_DEBUG_LEVEL` ảnh hưởng thế nào | chưa kiểm; là điều kiện build, không phải chi tiết |
+| Code size của `optional`/`expected` so với encoding thủ công | câu hỏi "có đáng dùng không", khác câu hỏi ABI |
+| Thuế theo tầng sau khi bitcast | `SEXP-MODEL.md` §4 đo **trước** bitcast; cần đo lại |
+
+## 12. Việc tiếp theo
+
+Sau kiểu này: **`function<Sig>` / callback** — nhưng nó là **cơ chế** (SBO 64 B MSVC / 40 B x86,
+con trỏ thành viên, ai sở hữu `env`), không chỉ là kiểu, nên phải làm sau khi chính sách "con trỏ
+hàm & con trỏ thành viên" ([DESIGN-BACKLOG.md](DESIGN-BACKLOG.md) §2) xong.

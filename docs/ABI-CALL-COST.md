@@ -145,7 +145,7 @@ Ba kết luận được phép rút ra, và một điều **không**:
    nào (A4). Câu "Vyn rẻ hơn" vẫn chưa kiểm được hôm nay.
 
    > **Đừng đọc +1.9 như tổng chi phí của mô hình `expected`.** Đó là giá **một** lời gọi shim
-   > rỗng. Khi `sexpected` đi qua nhiều khung, mỗi khung cộng thêm ~1.1–1.4 ns (trả struct + kiểm
+   > rỗng. Khi `sexpected` đi qua nhiều khung, mỗi khung cộng thêm ~0.9–1.4 ns (trả struct + kiểm
    > tag + rẽ nhánh), nên chuỗi 3 tầng đắt 1.8–2.2× — đo ở [SEXP-MODEL.md](SEXP-MODEL.md) §4.
    > Hai con số không mâu thuẫn: một cái là **cửa khẩu**, một cái là **thuế theo tầng**.
 

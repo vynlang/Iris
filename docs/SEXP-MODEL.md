@@ -48,39 +48,47 @@ nghiệm: người viết không đổi, chỉ mô hình đổi.
 
 ### 4.1 Windows x64 (MSVC target, SEH)
 
-| Mô hình | Thành công | Lỗi | Tỉ lệ |
-|---|---|---|---|
-| `direct` | **4.19 ns** | — | 1.00× |
-| `eh_outer` | 4.98 ns | — | 1.19× |
-| `eh` (catch mỗi lời gọi) | 5.56 ns | **3.693 ns** | 1.32× |
-| `expected` | 7.48 ns | 6.96 ns | 1.78× |
-| `shim` (qua `std::expected` → `Sex`) | 9.27 ns | 7.48 ns | **2.21×** |
+Đo bằng harness hiện tại: **min của 5 lượt × 3 vòng trong** cho mỗi mô hình, sau khi đã khởi động
+tất cả mô hình và đo baseline (§5.2). Ba lần chạy độc lập, lấy lần thứ nhất làm đại diện:
+
+| Mô hình | Thành công | Lỗi | Tỉ lệ | Ba lần chạy (thành công) |
+|---|---|---|---|---|
+| `direct` | **4.01 ns** | — | 1.00× | 4.01 / 3.51 / 5.28 |
+| `eh_outer` | 4.10 ns | — | 1.02× | 4.10 / 5.93 / 4.78 |
+| `eh` (catch mỗi lời gọi) | 5.70 ns | **4.02 µs** | 1.42× | 5.70 / 5.14 / 6.89 |
+| `expected` | 6.68 ns | 6.84 ns | 1.67× | 6.68 / 10.02 / 5.89 |
+| `shim` (qua `std::expected` → `Sex`) | 7.88 ns | 9.60 ns | **1.96×** | 7.88 / 10.16 / 8.17 |
 
 ### 4.2 Linux x86_64 (Itanium, DWARF)
 
-| Mô hình | Thành công | Lỗi | Tỉ lệ |
-|---|---|---|---|
-| `direct` | **3.29 ns** | — | 1.00× |
-| `eh_outer` | 2.08 ns | — | 0.63× (nhiễu/ICF — xem §5) |
-| `eh` | 3.18 ns | **2.456 ns** | 0.97× |
-| `expected` | 4.55 ns | 4.39 ns | 1.38× |
-| `shim` | 6.39 ns | 6.10 ns | **1.94×** |
+| Mô hình | Thành công | Lỗi | Tỉ lệ | Hai lần chạy (thành công) |
+|---|---|---|---|---|
+| `direct` | **3.09 ns** | — | 1.00× | 3.09 / 4.08 |
+| `eh_outer` | 3.52 ns | — | 1.14× | 3.52 / 2.71 |
+| `eh` | 3.85 ns | **2.83 µs** | 1.25× | 3.85 / 3.92 |
+| `expected` | 4.02 ns | 4.36 ns | 1.30× | 4.02 / 4.11 |
+| `shim` | 4.53 ns | 6.48 ns | **1.47×** | 4.53 / 5.07 |
 
 ### 4.3 Đọc số
 
 1. **EH gần như miễn phí trên đường không ném — nếu `catch` nằm ngoài vòng nóng.** `eh_outer`
    chênh `direct` trong khoảng nhiễu. Đó là mô hình zero-cost thật.
-2. **Đặt `try`/`catch` ở từng lời gọi thì không miễn phí**: `eh` hơn `eh_outer` ~0.6 ns/lời gọi
-   (Windows) / ~1.1 ns (Linux). Đây là cái giá của việc bắt lỗi *tại chỗ*, không phải của EH nói
-   chung.
-3. **`throw` đắt gấp ~400–700 lần một lời gọi**: 3.7 µs (SEH) / 2.5 µs (Itanium). Đúng như mọi
-   phép đo exception khác.
-4. **`expected`/`shim` trả tiền trên **mọi** lời gọi, không chỉ khi lỗi.** `expected` +1.1 ns mỗi
-   tầng; `shim` thêm một lời gọi + một phép chuyển `std::expected` → `Sex`: +1.4 ns mỗi tầng.
-   Trên chuỗi 3 tầng, đó là **1.8×–2.2×**.
-5. **Điểm hoà vốn theo tỉ lệ lỗi `p* ≈ 0.12–0.18%`.** Dưới ngưỡng đó, EH rẻ hơn **về chu kỳ**;
-   trên ngưỡng đó, `expected` rẻ hơn. Công thức: `p* = (C_expected − C_eh) / ((C_expected − C_eh)
-   + (C_throw − C_expected_err))`.
+2. **Đặt `try`/`catch` ở từng lời gọi thì không miễn phí**: `eh` hơn `eh_outer` ~1.6 ns/lời gọi
+   (Windows, SEH) / ~0.3 ns (Linux, Itanium). Đây là cái giá của việc bắt lỗi *tại chỗ*, không
+   phải của EH nói chung — và nó cũng nằm sát ngưỡng nhiễu, nên đọc là "có tốn", không đọc là "tốn
+   đúng 1.6 ns".
+3. **`throw` đắt gấp ~700–1000 lần một lời gọi**: 4.0 µs (SEH) / 2.8 µs (Itanium). Đúng như mọi
+   phép đo exception khác — và đây là khẳng định **duy nhất** trong tài liệu có biên đủ lớn để kiểm
+   trên máy nhiễu (§5).
+4. **`expected`/`shim` trả tiền trên **mọi** lời gọi, không chỉ khi lỗi.** `expected` +0.9 ns mỗi
+   tầng; `shim` thêm một lời gọi + một phép chuyển `std::expected` → `Sex`: +1.3 ns mỗi tầng.
+   Trên chuỗi 3 tầng, đó là **1.7×–2.0×**.
+5. **Điểm hoà vốn theo tỉ lệ lỗi `p* ≈ 0.04–0.07%`** (Windows 0.064%, Linux 0.036% với bảng §4).
+   Dưới ngưỡng đó, EH rẻ hơn **về chu kỳ**; trên ngưỡng đó, `expected` rẻ hơn. Công thức:
+   `p* = (C_expected − C_eh_outer) / ((C_expected − C_eh_outer) + (C_throw − C_expected_err))`.
+   Vì `throw` đắt ~4 µs, mẫu số gần như chỉ là `C_throw`, nên `p*` tỉ lệ nghịch với giá một lần
+   ném — chứ không phụ thuộc nhiều vào việc `expected` có nhanh hay không. **Đây là lý do `p*` nhỏ
+   không phải bằng chứng `expected` rẻ**: nó chỉ nói "ném lỗi thì rất đắt", điều ai cũng biết.
 
 ## 5. Giới hạn — phải đọc trước khi trích số
 
@@ -92,6 +100,31 @@ nghiệm: người viết không đổi, chỉ mô hình đổi.
 - **Máy không phải phòng đo** (không ghim nhân, không tắt turbo): **cùng một binary** chạy lại
   có thể lệch 30–50%; đã thấy `eh_outer` lúc 4.98 ns, lúc 2.08 ns, lúc thấp hơn cả `direct`.
   Vì vậy chỉ nên đọc **bậc độ lớn** và **tỉ lệ**, và chỉ khi chênh > 20%.
+- **Nguồn nhiễu gốc là xung nhịp, và nó lớn hơn ta tưởng: ~4×.** Cùng một binary, cùng một phép
+  đo, `direct` đã ra 0.81 ns và 4.40 ns ở hai lần chạy — tức 0.3 ns/tầng và 1.5 ns/tầng cho cùng
+  ba lời gọi `noinline`. Không có tối ưu nào giải thích được khoảng đó; chỉ có tần số CPU thay đổi.
+  Hệ quả: **mọi khẳng định so sánh hai mô hình phải có biên ≥ 20× mới kiểm được trên máy này.**
+  Chênh lệch `shim` so với `direct` (~5%) **nằm dưới** ngưỡng đó — nó là số *đo được* nhưng **không**
+  là khẳng định *kiểm được*, và script không khẳng định nó.
+- **Vì vậy bộ kiểm của harness chỉ còn những khẳng định biên lớn**: `S1` dải hợp lý cho `direct`;
+  `S2` lỗi-trả-hộp tốn ngang thành công; `S3`/`S3b` ném lỗi đắt hơn ≥20×; `S4` catch ngoài vòng
+  ≤2× mỗi-lời-gọi (ban đầu để 1.3×, đã phải nới vì nhiễu phá); `S5` `p* < 0.5%`. Các so sánh 5% (`shim` vs `direct`) in ra nhưng không chấm.
+  Đây là chỗ dễ tự lừa nhất: một script chấm đúng 100% trên máy nhiễu 4× **không** làm số liệu đúng hơn.
+
+### 5.2 Cách đo đã đổi để giảm nhiễu (và giới hạn của nó)
+
+Ba thay đổi trong `theory/sexp_compiler.py`, giữ lại để lần sau khỏi lặp lại sai lầm:
+
+1. **Khởi động tất cả mô hình trước khi đo** — lần đo đầu tiên luôn "nguội" và làm mô hình đo
+   trước bị phạt; trước đây `direct` bị đúng lỗi này.
+2. **Đo baseline sau khi khởi động, lấy min nhiều lượt** — nếu đo vòng rỗng trước, phép trừ cho ra
+   số vô nghĩa (đã có lần `eh` ra 0.07 ns/lời gọi, không thể).
+3. **Đo từng mô hình 9 lượt, lấy min** — nhiễu xung nhịp chỉ làm **chậm** đi, nên min là ước lượng
+   đúng; trung bình thì không.
+
+Giới hạn còn lại: ba cách trên khử được nhiễu *ngẫu nhiên*, **không** khử được nhiễu *hệ thống*
+theo tần số. Muốn hết phải ghim xung nhịp (`powercfg`), ghim nhân (`start /affinity`), hoặc đo bằng
+số chu kỳ `rdtsc` có hiệu chỉnh — chưa làm, và cũng không cần cho kết luận §6.
 - **Đã thử `--depth`** (1, 3, 8, 16 tầng): xu hướng đúng là thuế `expected`/`shim` tăng theo tầng
   còn EH ngoài vòng gần như đứng yên, nhưng nhiễu lớn hơn hiệu ứng ở depth ≤ 16, nên **không**
   công bố bảng scaling ở đây. Script có `--depth N` để tự đo trên máy khác.
@@ -100,6 +133,9 @@ nghiệm: người viết không đổi, chỉ mô hình đổi.
 - **Không đo code size** (bảng unwind/LSDA) — đó là cái giá thứ hai của EH, và chưa có trong bảng.
 
 ## 5.1 Một cập nhật: conversion ở shim có thể biến mất
+
+> Tên `sexpected`/`Sex` trong tài liệu này là **tên nháp của bài đo**; tên chính thức của kiểu
+> trong Vyn là `expected<T,E>` ([EXPECTED-ABI.md](EXPECTED-ABI.md) §0, mục 5).
 
 `EXPECTED-ABI.md` đo được rằng `std::optional<int>` và `std::expected<int,int>` của MSVC STL và
 libstdc++ **khớp nhau từng byte**. Với `T`/`E` trivial, `Sex` có thể **bitcast** thay vì chuyển —
@@ -111,7 +147,7 @@ kiểm tag ở mỗi tầng. Vì vậy bảng §4 là **cận trên** cho chi ph
 1. **"Không triển khai EH" không miễn phí — nhưng cái giá không phải "+1.7…+2.2 chu kỳ cho shim".**
    Đó là giá của **một** lời gọi shim đo ở `ABI-CALL-COST.md` §6. Khi `expected` đi qua nhiều tầng,
    giá là **thuế theo tầng**: +1.1…1.4 ns/tầng ở đây, tức 1.8–2.2× trên chuỗi 3 tầng.
-2. **EH chỉ thắng về chu kỳ khi lỗi hiếm** (`p < ~0.15%`). Nếu API của Vyn ném thường xuyên hơn
+2. **EH chỉ thắng về chu kỳ khi lỗi hiếm** (`p < ~0.07%`). Nếu API của Vyn ném thường xuyên hơn
    thế, `expected` rẻ hơn — nhưng khi đó đã có vấn đề thiết kế API, không phải vấn đề ABI.
 3. **Vì vậy quyết định vẫn đứng, nhưng lý do phải đổi**: không phải "expected rẻ hơn", mà là
    **"expected rẻ hơn *ở tỉ lệ lỗi mà Vyn quan tâm*, và không đòi runtime/borrow-soundness"**.

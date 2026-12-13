@@ -120,7 +120,7 @@ biết khai báo nào là `noexcept`, và từ chối phần còn lại, hoặc 
 
 | Việc | Vì sao | Đo bằng |
 |---|---|---|
-| Giá của shim | 1 lời gọi + `invoke` không được giấu vào "zero-FFI" | mở rộng `theory/call_cost.py` (chuỗi M). **Đã có bậc độ lớn**: shim rỗng +1.7…+2.2 chu kỳ (`ABI-CALL-COST.md` §6); mô hình 3 tầng cho thấy `expected`/shim còn cộng ~1.1–1.4 ns **mỗi tầng** — xem `SEXP-MODEL.md` |
+| Giá của shim | 1 lời gọi + `invoke` không được giấu vào "zero-FFI" | mở rộng `theory/call_cost.py` (chuỗi M). **Đã có bậc độ lớn**: shim rỗng +1.7…+2.2 chu kỳ (`ABI-CALL-COST.md` §6); mô hình 3 tầng cho thấy `expected`/shim còn cộng ~0.9–1.4 ns **mỗi tầng** — xem `SEXP-MODEL.md` |
 | Kích thước CFI | nếu `.eh_frame`/`.pdata` tốn byte thì phải biết tốn bao nhiêu | `readelf --debug-dump=frames` (Linux), `dumpbin /unwindinfo` (Win) |
 | `std::bad_alloc` | `catch (...)` gộp mọi loại; `new` trong std ném `bad_alloc` — có cần bắt riêng? | quyết định thiết kế, chưa đo |
 | Chính sách khi shim bắt được | abort có thông báo, hay trả `expected<T, E>`? | quyết định ngôn ngữ, không phải ABI |

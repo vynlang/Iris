@@ -2,12 +2,14 @@
 #
 # Trạng thái: chỉ chạy khi bấm tay (workflow_dispatch). Không có trigger push/pull_request.
 # Lý do: Iris chưa xong. Bật khi và chỉ khi hai điều kiện sau đều đúng:
-#   1. `python verify.py` xanh trên Windows có MSVC + clang (16/16 khẳng định);
+#   1. `python verify.py` xanh trên Windows có MSVC + clang (43/45 khẳng định, 2 Linux-only);
 #   2. `python theory/abi_fixtures.py` đạt 30/30 — tức G1/G2/G4 đã đóng, L1 chạy được.
 # Trước điều kiện 2, mỗi lần push sẽ đỏ vì lý do đã biết (Vyn chưa sửa), không có giá trị.
 #
-# Hai job: `windows` (MSVC + clang, 15/16 khẳng định) và `linux` (g++ + clang thật,
-# 8/16 khẳng định — phần còn lại là claim riêng của Windows). Job `linux` là thứ chứng minh §2.9 của docs/stdlib/STRING-VEC-ABI.md
+# Hai job: `windows` (MSVC + clang, 43/45 khẳng định) và `linux` (g++ + clang thật,
+# 29/45 khẳng định — phần còn lại là claim riêng của Windows).
+# Ba claim `stdfn_*` clone 15 du an C++ tu GitHub; tren CI chung chay LAN dau (~20 phut)
+# vi phai clone, cac lan sau doc kho ban sao ~/.cache/vyn-iris/stdfn-corpus. Job `linux` là thứ chứng minh §2.9 của docs/stdlib/STRING-VEC-ABI.md
 # trên libstdc++ thật thay vì trên WSL của máy Iris.
 #
 # Cách bật: thêm vào khối `on:` dòng

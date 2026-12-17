@@ -11,3 +11,7 @@ __pycache__/
 
 # Thu muc tam cua cac script (neu ai chay voi cwd sai)
 iris-*/
+
+# Ket qua do cac script ghi ra (verify.py, pmf_cost.py --out, call_cost.py)
+results_*.json
+verify.json

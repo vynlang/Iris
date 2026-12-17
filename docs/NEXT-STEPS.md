@@ -13,6 +13,13 @@
 > `theory/vyn_lifetime_probe.py` in `CHG` cho từng lỗ hổng vừa được vá. Khi những dòng đó
 > đổi, trang này phải đổi theo — đó là lý do chúng không phải khẳng định chặn.
 
+> **Trước trang này — 🧊 Iris TẠM ĐÓNG BĂNG và bàn giao:** [HANDOFF-FREEZE.md](HANDOFF-FREEZE.md).
+> Trang đó ghi việc đầu tiên (**V1, đang crash**), việc thứ hai (**A1+A2, 2 file**), và danh mục
+> **17 mảng đã đo xong** — bạn **không** phải đo lại.
+>
+> Vì sao đóng băng: [READINESS.md](READINESS.md) — **đặc tả đủ 5/7 mặt cắt; `0/30` fixture là việc
+> của mã, không phải của đặc tả.**
+
 ## 0. Một trang, năm phút (đọc trước tiên)
 
 Nếu bạn chỉ có năm phút và phải biết **sửa chỗ nào**, đây là bảng đó. Mỗi dòng là một việc
@@ -171,12 +178,51 @@ Bảng này trả lời câu "viết gì tiếp", không phải "đặc tả gì
 | `rt.__vyn_file` | ❌ **chưa có đặc tả** | quyết định | Nằm trong 7 kiểu chạm ABI của Olympia (§2.3) nhưng Iris chưa mô tả |
 | `optional<T>`/`expected<T,E>` **ở biên** | 🟡 đo xong bố cục, chờ fixture | O6 + fixture 30/30 | Hai STL khớp từng byte khi `T`/`E` trivial; bitcast có điều kiện ([EXPECTED-ABI.md](EXPECTED-ABI.md)); non-trivial thì chuyển bằng hàm |
 | `unique_ptr<T[]>`, `weak` của `rc_ptr` | ❌ chưa có đặc tả | quyết định | Cùng bố cục 1 từ nhưng deleter/ngữ nghĩa khác — đừng suy ra từ `unique_ptr<T>` |
+| `fn` (con trỏ hàm + PMF) ở biên, `function<Sig>` — tài liệu **tách theo nền tảng** (`CLASS-LAYOUT.md`) và **theo loại** (`stdlib/FUNCTION-ABI.md` = STL) | 🟢 **PMF đã quyết đi vào hợp đồng 7.x**; `function<Sig>` **không** bitcast được; kiểu `func<Sig>` của Vyn **TẠM HOÃN** (dùng `import cpp <functional>`, xem [FUNCTION-ABI.md](stdlib/FUNCTION-ABI.md) §4A) | chốt bố cục `fn` (2 hay 3 từ) + env | `fn` = 1 từ, đã cross-link ba nền; PMF **không phải 1 con trỏ**, tối đa **3 từ** (MSVC x86 + kế thừa ảo); `std::function` 64/40/32 B, SBO thật 48/32/16 B ([windows/CLASS-LAYOUT.md](windows/CLASS-LAYOUT.md) §5 / [linux/CLASS-LAYOUT.md](linux/CLASS-LAYOUT.md) §5) |
 
 Ba dòng `❌` là **lỗ đặc tả**, không phải lỗi triển khai: chúng chưa có số đo nên chưa được phép
 viết thành hợp đồng. `hash_set` và `rt.__vyn_file` nằm trong danh sách 7 kiểu của Olympia
 (§2.3: `vector`, `string`, `hash_map`, `hash_set`, `slice`, `unique_ptr`, `optional`/`expected`,
 `rt.__vyn_file`) — Iris đã phủ `vector`, `string`, `slice` (`span`), `unique_ptr`; còn lại là
 việc của một đợt sau, khi Olympia mở ABI.
+
+### 4A. Kiểu nào tiếp theo — trả lời bằng số, không bằng cảm giác
+
+Sau `std::function` (quyết định: tạm hoãn, `import cpp` là đường chính thức —
+[stdlib/FUNCTION-ABI.md](stdlib/FUNCTION-ABI.md) §4A), bảng trên còn 11 kiểu. Chọn theo **cái gì
+mở khoá nhiều nhất**, không theo cái gì dễ nhất:
+
+| Ứng viên | Cần gì | Mở khoá bao nhiêu | Rủi ro nếu đo lại thấy khác |
+|---|---|---|---|
+| **`optional`/`expected` ở biên** | mô hình trả-về **đúng cho struct by-value** (§4A.1), rồi fixture **30/30** hai nền | **7 kiểu**: 4 kiểu còn bị chặn bởi V2 + `rt.__vyn_file` + `hash_map` của Olympia đều là *struct trả về by-value*. Đây là **chỗ tắc chung** | thấp — bố cục đã đo khớp từng byte hai nền |
+| `unique_ptr<T[]>`, `weak` | chỉ đặc tả bố cục | 2 kiểu, không chặn ai | trung bình — deleter khác `<T>` |
+| `fn` 2 hay 3 từ | một quyết định | không chặn kiểu nào; đụng mọi con trỏ hàm | — |
+
+#### 4A.1. Phát hiện chặn thật: `vyn-stage0` chưa mô hình hoá struct by-value
+
+Chạy `theory/abi_fixtures.py` hôm nay được **0/30**, và lý do **không** phải `optional`: nó là
+`struct U1 { int64 a; }` — kiểu **trivial đơn giản nhất**. IR sinh ra:
+
+```llvm
+define i64 @"?take_U1@@Y_JH@Z"(%struct.U1 %arg0)      ; thieu A sau Y  (G1)
+define %struct.U1 @"?make_U1@@YH_J@Z"(i64 %arg0)      ; thieu ?A truoc kieu tra ve (G2)
+```
+
+Cả hai lỗi đã đặc tả từ trước — **G1/G2** ([ABI-SYMBOLS.md](ABI-SYMBOLS.md) §3 B1+B2,
+[FOR-DEV-TEAM.md](FOR-DEV-TEAM.md) A1, [HANDOFF-G2-G4.md](HANDOFF-G2-G4.md) §4, ~40 dòng). Nhưng
+luận cứ này **chưa được ghi**: G2 không chỉ là "symbol xấu", nó là **trần của mọi kiểu đã chốt**.
+
+Vì vậy thứ tự đề nghị, theo luận cứ đo được (không theo độ dễ):
+
+1. **G1+G2** (mangler: callconv `A`, kèm mã kiểu trả về) — rẻ, đã đặc tả, và **không có nó thì
+   không fixture nào chạy**, nên mọi "✅ chốt" của 5 kiểu đã chốt vẫn chưa kiểm được.
+2. **`optional`/`expected`** — sau khi (1) xanh, chốt bằng fixture **30/30** hai nền. Đây là kiểu
+   đầu tiên **định nghĩa thế nào là "chốt"**, nên làm nó cũng là làm quy trình.
+3. **V1→V2** (vòng đời) — mở 4 kiểu còn lại. Song song được với (2) vì khác mã.
+4. `fn` 2 hay 3 từ — độc lập, chốt khi có người cần.
+
+**Phản chứng:** nếu (1) xong mà fixture vẫn `SAI`, thì giả thiết "G1/G2 là chặn" sai và phải đọc
+lại IR — script đã in đủ symbol/tham số/trả về cho từng dòng để tự phá.
 
 Toàn bộ câu hỏi "còn phải **quyết định** gì" (khác với "còn phải **code** gì") nằm ở
 **[DESIGN-BACKLOG.md](DESIGN-BACKLOG.md)** — 11 kiểu thiếu đặc tả, 11 cơ chế ở biên chưa chốt, và

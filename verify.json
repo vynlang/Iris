@@ -1,6 +1,6 @@
 {
   "fingerprint": {
-    "when": "2026-12-12T12:19:10+00:00",
+    "when": "2026-12-17T13:10:11+00:00",
     "machine": "LAPTOP-LOB4EM4L",
     "os": "Windows-11-10.0.26300-SP0",
     "python": "3.15.0",
@@ -32,27 +32,27 @@
     {
       "id": "probes",
       "ok": true,
-      "note": "5/5 probe dat (3.7s, exit 0)"
+      "note": "5/5 probe dat (2.0s, exit 0)"
     },
     {
       "id": "stl_parity",
       "ok": true,
-      "note": "=> parity dung: string/vector co the bitcast sang std::string/std::vector (4.2s, exit 0)"
+      "note": "=> parity dung: string/vector co the bitcast sang std::string/std::vector (1.6s, exit 0)"
     },
     {
       "id": "ownership",
       "ok": true,
-      "note": "47/47 kiem tra dat (13.3s, exit 0)"
+      "note": "47/47 kiem tra dat (5.1s, exit 0)"
     },
     {
       "id": "string_family",
       "ok": true,
-      "note": "92/92 kiem tra dat (12.0s, exit 0)"
+      "note": "92/92 kiem tra dat (4.5s, exit 0)"
     },
     {
       "id": "elem_life",
       "ok": true,
-      "note": "50/50 kiem tra dat (15.8s, exit 0)"
+      "note": "50/50 kiem tra dat (5.1s, exit 0)"
     },
     {
       "id": "linux_std",
@@ -73,6 +73,166 @@
       "id": "linux_doc",
       "ok": true,
       "note": "17/17 dong trong ABI-MAP §2.5 khop"
+    },
+    {
+      "id": "exception",
+      "ok": true,
+      "note": "exception: 6/6 dat (1.9s, exit 0)"
+    },
+    {
+      "id": "sexp",
+      "ok": true,
+      "note": "sexp: 6/6 dat (6.2s, exit 0)"
+    },
+    {
+      "id": "expected",
+      "ok": true,
+      "note": "expected: 15/15 dat (1.3s, exit 0)"
+    },
+    {
+      "id": "callable",
+      "ok": true,
+      "note": "callable: 13/13 dat (24.8s, exit 0)"
+    },
+    {
+      "id": "pmf_cost",
+      "ok": true,
+      "note": "pmf_cost: 5/5 dat (4.8s, exit 0)"
+    },
+    {
+      "id": "std_function",
+      "ok": true,
+      "note": "std_function: 4/4 dat (10.2s, exit 0)"
+    },
+    {
+      "id": "stdfn_usage",
+      "ok": true,
+      "note": "std_function_usage: 3/3 dat (11.2s, exit 0)"
+    },
+    {
+      "id": "stdfn_public",
+      "ok": true,
+      "note": "std_function_public: 3/3 dat (3.5s, exit 0)"
+    },
+    {
+      "id": "stdfn_boundary",
+      "ok": true,
+      "note": "std_function_boundary: 3/3 dat (11.8s, exit 0)"
+    },
+    {
+      "id": "stdfn_defer",
+      "ok": true,
+      "note": "std_function_defer: 4/4 dat (0.1s, exit 0)"
+    },
+    {
+      "id": "type_class",
+      "ok": true,
+      "note": "type_class: 5/5 dat (0.8s, exit 0)"
+    },
+    {
+      "id": "g9_mangling",
+      "ok": true,
+      "note": "g9_mangling: 4/4 dat (0.2s, exit 0)"
+    },
+    {
+      "id": "odr_msvc",
+      "ok": true,
+      "note": "odr_msvc: 5/5 dat (9.6s, exit 0)"
+    },
+    {
+      "id": "mangle_clang_vs_cl",
+      "ok": true,
+      "note": "mangle_clang_vs_cl: 2/2 dat (3.7s, exit 0)"
+    },
+    {
+      "id": "g9_type_codes",
+      "ok": true,
+      "note": "g9_type_codes: 12/12 dat (0.7s, exit 0)"
+    },
+    {
+      "id": "doc_for_dev",
+      "ok": true,
+      "note": "doc_for_dev: 3/3 dat (0.1s, exit 0)"
+    },
+    {
+      "id": "stdcall_x86",
+      "ok": true,
+      "note": "stdcall_x86: 7/7 dat (3.9s, exit 0)"
+    },
+    {
+      "id": "stdcall_itanium",
+      "ok": true,
+      "note": "stdcall_itanium: 3/3 dat (0.2s, exit 0)"
+    },
+    {
+      "id": "pmf_passing",
+      "ok": true,
+      "note": "pmf_passing: 7/7 dat (0.3s, exit 0)"
+    },
+    {
+      "id": "libcxx_layout",
+      "ok": null,
+      "note": "khong co libc++ tren nen nay — bo qua"
+    },
+    {
+      "id": "stdfn_sbo",
+      "ok": null,
+      "note": "khong co libc++ tren nen nay — bo qua"
+    },
+    {
+      "id": "stdfn_sbo_msvc",
+      "ok": true,
+      "note": "stdfn_sbo_msvc: 2/2 dat (7.0s, exit 0)"
+    },
+    {
+      "id": "float_aggregate",
+      "ok": true,
+      "note": "float_aggregate: 6/6 dat (1.7s, exit 0)"
+    },
+    {
+      "id": "tuple_layout",
+      "ok": true,
+      "note": "tuple_layout: 5/5 dat (55.0s, exit 0)"
+    },
+    {
+      "id": "stdfn_cost",
+      "ok": true,
+      "note": "stdfn_cost: DAT  (1 nen do duoc, dem cap phat dung: True) (4.8s, exit 0)"
+    },
+    {
+      "id": "fn_type_codes",
+      "ok": true,
+      "note": "fn_type_codes: 13/13 dat (3.0s, exit 0)"
+    },
+    {
+      "id": "pmf_code",
+      "ok": true,
+      "note": "pmf_code: 8/8 dat (1.5s, exit 0)"
+    },
+    {
+      "id": "pmf_code_xcheck",
+      "ok": true,
+      "note": "pmf_code_xcheck: 6/6 dat (0.2s, exit 0)"
+    },
+    {
+      "id": "vbase_struct",
+      "ok": true,
+      "note": "vbase_struct: 6/6 dat (8.7s, exit 0)"
+    },
+    {
+      "id": "pmf_msvc",
+      "ok": true,
+      "note": "pmf_msvc: 7/7 dat (7.2s, exit 0)"
+    },
+    {
+      "id": "zti_deep",
+      "ok": true,
+      "note": "zti_deep: 12/12 dat (4.3s, exit 0)"
+    },
+    {
+      "id": "wide_types",
+      "ok": true,
+      "note": "wide_types: 10/10 dat (16.3s, exit 0)"
     }
   ],
   "vyn": "Vyn dat 0/30 (G1+G2+G4 chua dong)",

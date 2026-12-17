@@ -11,6 +11,11 @@
 > suy từ spec; (2) `clang++ 21.1.8` cùng máy, để đối chiếu độc lập; (3) `clang++
 > -target {x86_64,i686}-unknown-linux-gnu` cho hình dạng IR. Lệnh tái lập ở §5.
 > Hai compiler cho **cùng một tập symbol** (`G-L1 g++ vs clang++: KHOP`).
+>
+> **Cùng loại tài liệu, khác chủ đề:** [CLASS-LAYOUT.md](CLASS-LAYOUT.md) — class, kế thừa,
+> **Cùng loại tài liệu, khác chủ đề:** [TYPE-CLASS.md](TYPE-CLASS.md) — class, kế thừa,
+> kế thừa ảo, method ảo và con trỏ thành viên trên cùng nền này. Trang này nói về *kiểu*
+> (số nguyên, con trỏ, mangling); trang kia nói về *lớp*. Hai trang không thay nhau.
 
 ## 0. Ba khác biệt so với Windows phải nhớ trước khi đọc bảng
 

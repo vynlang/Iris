@@ -440,8 +440,15 @@ int main() {
     warm = -3;
     sink += eh::run(warm);       sink += expected::run(warm);
     sink += shim::run(warm);
-    // Baseline phai do SAU khi da khoi dong, va lay min hai lan: neu do truoc,
-    // no bi "nguoi" va phep tru cho ra so vo nghia.
+    // Baseline = vong rong, do SAU khi da khoi dong.
+    //
+    // CANH BAO — loi da mac: tren WSL (va bat ky may nao co xung nhip/di tru core
+    // that thuong) `empty_loop` do ra LON HON `direct::run`, vi vong rong bi
+    // trinh bien dich toi uu thanh mot tang bien dem don gian con `run` thi co
+    // viec that. Tru mot baseline lon hon cong viec cho ra so AM (`direct =
+    // -0.33 ns/luoi`), va S1/S4 dao theo lan chay. Vi vay baseline chi duoc dung
+    // khi no THUC SU nho hon moi so do; neu khong thi KHONG tru (in 0 va ghi
+    // chu), va S1 phai kiem ca `direct > 0`.
     double base = 1e30;
     for (int i = 0; i < REPS; i++) base = std::min(base, empty_loop(3));
     struct Row { const char* name; double happy; double err; };
@@ -455,6 +462,15 @@ int main() {
         {"shim",     best([](int x){ return (long long)shim::run(x); }, 3),
                      best([](int x){ return (long long)shim::run(x); }, -3)},
     };
+    // Baseline chi hop le neu no nho hon moi so do duong thanh cong.
+    double minjob = 1e30;
+    for (auto& r : rows) minjob = std::min(minjob, r.happy);
+    bool base_ok = base < minjob;
+    if (!base_ok) {
+        std::printf("WARN baseline %.3f ns >= min %.3f ns -> KHONG tru baseline\n",
+                    base, minjob);
+        base = 0.0;
+    }
     for (auto& r : rows) {
         double h = r.happy - base;
         double e = r.err < 0 ? -1.0 : r.err - base;
@@ -583,8 +599,14 @@ def main() -> int:
     # San duoi 0.5 ns: may nay doi xung nhip ~4x giua cac lan chay (0.8 -> 4.4 ns
     # cho cung mot chuong trinh), nen day chi la phep kiem "co do duoc cai gi do
     # hop ly", khong phai mot khang dinh ve hieu nang tuyet doi.
+    #
+    # Bien DUOI phai la > 0 tuyet doi: mot so am nghia la phep tru baseline sai
+    # (baseline > cong viec), KHONG phai "nhanh den muc khong do duoc". Da mac
+    # dung loi nay tren WSL: `direct = -0.33` va S1 van DAT neu chi kiem < 4.0.
     check("S1", 0.5 < direct < 4.0 + 4.0 * args.depth,
-          "direct = %.2f ns/luoi (trong dai hop ly)" % direct)
+          "direct = %.2f ns/luoi (trong dai hop ly)" % direct
+          if direct > 0 else
+          "direct = %.2f ns/luoi <= 0: phep tru baseline vo nghia, khong tinh la dat" % direct)
 
     # Loi tra ve bang chiec hop phai TON NGANG thanh cong. Bien: 2 ns hoac 50%.
     band = max(2.0, 0.5 * max(abs(sx_ok), abs(sx_err)))

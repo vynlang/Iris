@@ -34,6 +34,11 @@ Trên Windows, L2 **không** cần RTTI (`-fno-rtti` cho vftable trần). Trên 
 `_ZTI`/`_ZTS` vì `_ZTV` có typeinfo ở slot 1 và C++ đọc nó (ABI-VTABLE §4.1) — nên với
 Linux, L2 và L3 dính nhau.
 
+**🧊 Iris tạm đóng băng, bàn giao `ivyc`** → [HANDOFF-FREEZE.md](HANDOFF-FREEZE.md).
+**Đặc tả đã đủ chưa?** → [READINESS.md](READINESS.md) — đối chiếu 7 mặt cắt × 4 mức với trạng
+thái mã. **Còn gì chưa viết?** → [UNWRITTEN.md](UNWRITTEN.md) — bản đồ lỗ hổng, chia theo "viết được ngay"
+và "chờ cái gì", để không nhầm *Iris thiếu sót* với *chưa ai làm*.
+
 Hôm nay: **L0 chưa đạt** — symbol hàm C++ không trùng với clang/MSVC (G1), nên
 ngay cả `int32 add(int32, int32)` cũng không link được với C++. Thứ duy nhất link được
 là `extern "C"`, tức là **ABI C**, không phải L0. L1/L2/L3 cũng chưa — xem §3.
@@ -159,6 +164,30 @@ MSVC, nơi mã con trỏ khác nhau giữa x64 (`PEA`) và x86. Nghĩa là trên
 sai **không** lộ ra khi đổi target — nó chỉ lộ khi link với C++ thật. Đó là lý do
 `abi_fixtures.py` phải so **cả** chữ ký IR, không chỉ tên.
 
+### 2.7 Con trỏ hàm và con trỏ thành viên — đo riêng
+
+Bảng trên chỉ phủ **aggregate**. Một họ kiểu nữa đi qua biên và có quy tắc khác hẳn: **con
+trỏ hàm** và **con trỏ thành viên (PMF)**. Đo đầy đủ ở **[windows/CLASS-LAYOUT.md](windows/CLASS-LAYOUT.md)** và
+**[linux/CLASS-LAYOUT.md](linux/CLASS-LAYOUT.md)** (claim `callable`) — đây là **tính năng
+ngôn ngữ**, nên tài liệu viết theo từng nền tảng chứ không gộp một bản chung. Ba số quan
+trọng nhất:
+
+| Kiểu | MSVC x64 | MSVC x86 | Itanium x64 |
+|---|---|---|---|
+| `void (*)()` — con trỏ hàm | 8 B, `ptr` | 4 B, `ptr` | 8 B, `ptr` |
+| `int (Multi::*)(int)` — PMF, **đa kế thừa** | **16 B**, `ptr` | 8 B, `byval` | 16 B, **hai `i64`** |
+| `int (VD::*)(int)` — PMF, **kế thừa ảo** | **16 B** | **12 B** | 16 B |
+| `int Plain::*` — con trỏ **dữ liệu** | 4 B | 4 B | 8 B |
+
+Điểm phải nhớ: **PMF rộng theo *lớp*, không theo chữ ký** (8 B → 12 B → 16 B trên MSVC; luôn
+16 B ở x64 / 8 B ở x86 trên Itanium), và **cùng 8 B nhưng khác số phân loại** — MSVC x64 truyền PMF
+8 B bằng `ptr` còn `struct` 8 B đi trong `i64`, và PMF trả về trong `RAX` **không `sret`**
+(ngược với `optional<int>` 8 B, xem [EXPECTED-ABI.md](EXPECTED-ABI.md) §5). Nghĩa là mọi
+hàm phân loại viết theo `sizeof` sẽ sai ở đúng họ kiểu này, và sai **im lặng** — không có lỗi
+biên dịch, chỉ có `this` lệch hoặc gọi vào hàm sai. **PMF đã được quyết là đi vào hợp đồng
+7.x** (lý do: chi phí, `theory/pmf_cost.py`), nên đây là bảng phải thuộc, không phải bảng
+đọc cho biết.
+
 ## 3. Bảng nợ
 
 Mức: **S0** = FFI không thể chạy; **S1** = link được nhưng gọi sai/hỏng lúc chạy;
@@ -174,8 +203,8 @@ Mức: **S0** = FFI không thể chạy; **S1** = link được nhưng gọi sai
 | **G6** | Đa kế thừa đa hình mất subobject (§2.2) | secondary vtable / adjustor thunk | S0 |
 | **G7** | `--target itanium|msvc` không đổi một symbol nào (`cli.vyn:373-386` chỉ ghi cờ) | mangle đúng target | S1 |
 | **G8** | Không `noexcept`, không `.gcc_except_table`, không landing pad | cờ `nounwind` + bảng unwind đúng ABI | S1 |
-| **G9** | Template specialization vào symbol bằng **chữ** (`mangle_args`, `hir_builder.vyn:9211`), không qua mã kiểu của ABI | Itanium `I..E`; MSVC `??$…@` | S1 |
-| **G10** | Không `#pragma pack`, không `alignas`, không bitfield | layout chỉ có một biến thể; phải từ chối rõ nếu C++ pack khác | S2 |
+| **G9** | Template specialization vào symbol bằng **chữ** (`mangle_args`, `hir_builder.vyn:9211`), không qua mã kiểu của ABI | Itanium `I..E`; MSVC `??$…@` | S1 — 🟢 **đã đo bảng vàng** ([TEMPLATE-MANGLING.md](TEMPLATE-MANGLING.md), 4/4). Lồng nhau dùng `S0_`/`T0_` (quy chiếu ngược), MSVC nhân `@` theo độ sâu ⇒ **không thể** vá `mangle_args` bằng chữ |
+| **G10** | Không `#pragma pack`, không `alignas`, không bitfield | layout chỉ có một biến thể; phải từ chối rõ nếu C++ pack khác | S2 — 🧊 **ĐÓNG BĂNG, trạng thái bất định**: có thể triển khai hoặc không ([PACK-BITFIELD.md](PACK-BITFIELD.md)). Điều kiện bỏ đóng băng: đo độ phổ biến ở biên + mô hình pack hai ABI + phản chứng |
 
 Hai mục G1/G2 không thể sửa cục bộ: chúng cùng gốc — emitter **không có mô hình
 mangle của ABI target**, chỉ có một hàm thủ công (`emit_mangled_name`,

@@ -17,7 +17,7 @@ python verify.py --fast     # bỏ stl_parity
 | Toolchain trôi (clang/cl cập nhật) | Quy tắc trong tài liệu âm thầm sai | `doc_table` so bảng tài liệu với số đo mới; lệch là FAIL |
 | Chỉ có suy luận, không có mã | Không biết bảng đúng với MSVC thật hay chỉ đúng với clang | `crosslink`: link clang ↔ `cl.exe` **hai chiều**, **hai target** |
 
-## 2. Mười sáu khẳng định và cách chúng bị phá
+## 2. Bốn mươi lăm khẳng định và cách chúng bị phá
 
 | ID | Khẳng định | Cách kiểm | FAIL nghĩa là |
 |---|---|---|---|
@@ -37,8 +37,36 @@ python verify.py --fast     # bỏ stl_parity
 | `exception` | **Chính sách exception ở biên** đo được: không CFI ⇒ `terminate` (Linux); có CFI, không landing pad ⇒ C++ bắt được nhưng **drop glue bị bỏ qua**; có EH ⇒ dtor chạy; **Win64 không tắt được `.pdata`** | `theory/exception_boundary.py`, 6 kiểm tra, cả hai nền | kết luận trong `EXCEPTION-POLICY.md` sai, hoặc nền đổi hành vi unwind |
 | `expected` | **ABI `optional`/`expected` trên MSVC và Itanium**: bố cục khớp từng byte (payload @0, tag ngay sau payload, 1 = value, 0 = error) **nhưng calling convention lệch ở đúng một ô** — kiểu *trivially copyable + có default ctor người dùng* (chính là `std::optional`) trả về bằng `RAX` trên Itanium và bằng hidden pointer trên MSVC; mangling khác nhau, và Itanium **không** mã hoá kiểu trả về | `theory/expected_layout.py`, 15 kiểm tra, Windows + Linux | `EXPECTED-ABI.md` §2/§4/§5/§6 sai, hoặc STL đổi bố cục |
 | `sexp` | **Mô hình `try` vs `expected`** đo được: lỗi trả bằng hộp tốn ngang thành công; `throw` đắt hơn **≥20×** (thực tế ~200–1000×, 2.8–4.0 µs); EH ngoài vòng ≤2× gọi thẳng; hoà vốn ở `p* < 0.5%` lỗi. Sáu khẳng định đều có biên ≥20× vì máy đo đổi xung nhịp ~4× — các so sánh 5% (`shim` vs `direct`) **in ra nhưng không chấm** | `theory/sexp_compiler.py`, 6 kiểm tra, Windows + Linux | `SEXP-MODEL.md` §4 sai, hoặc compiler tối ưu mất phép đo |
+| `callable` | **Con trỏ hàm / con trỏ thành viên — TÍNH NĂNG NGÔN NGỮ, không phải STL**, đo **5 hình dạng PMF × 4 nền**: thường / `virtual` / đa kế thừa / đa kế thừa + `virtual` / kế thừa ảo. Con trỏ hàm = 1 word; PMF **không phải một con trỏ**, rộng theo *lớp* (MSVC x64 8 → 16 B, **x86 4 → 8 → 12 B** ở kế thừa ảo; Itanium luôn 16/8 B); cùng 8 B nhưng khác số phân loại (PMF đi `ptr`, `struct` 8 B đi `i64`; PMF trả `RAX` **không** `sret`); con trỏ **dữ liệu** thành viên chỉ là offset; cross-link hai chiều `clang`↔`cl` **và** `g++`↔`clang++` | `theory/callable_layout.py`, 13 kiểm tra (Windows) / 8 (Linux); **có** đối chiếu bảng §1 của **cả hai** tài liệu nền tảng với số đo lại | `windows/CLASS-LAYOUT.md` §1/§2/§3 hoặc `linux/CLASS-LAYOUT.md` §1/§2/§3 sai, hoặc clang bất đồng với ABI thật về member pointer |
+| `pmf_cost` | **Chi phí gọi qua biên, đo chứ không ước lượng**: 5 đường gọi cùng một method (trực tiếp / wrapper nhận PMF / PMF trần / PMF đa kế thừa / thunk `extern "C"` riêng). Kết quả quyết định: thunk `extern "C"` **rẻ hơn** PMF trực tiếp **1.1–2.1 chu kỳ**, nên lý do giữ PMF là *thunk không mang được dữ liệu* (không dispatch lúc chạy), không phải chu kỳ của thunk; bỏ PMF rồi buộc người dùng tự viết wrapper sẽ đắt hơn **0.7–1.1 chu kỳ** | `theory/pmf_cost.py`, 5 kiểm tra, Windows + Linux; kiểm `K5` chứng minh **không tail call** và **không inline xuyên TU** — hai lỗi đã thật sự làm sai phép đo lần đầu; kiểm `K4` chấm theo **cấu trúc** (đếm lệnh `call` của hai tầng), **không** theo chu kỳ, vì hiệu số A1−A2 (~1 chu kỳ) nhỏ hơn nhiễu của máy đo (2–6 chu kỳ) — bản đầu chấm bằng chu kỳ đỏ ~1/4 số lần chạy | Một trong 5 đường bị compiler tối ưu mất, hoặc `windows/CLASS-LAYOUT.md` §4 / `linux/CLASS-LAYOUT.md` §4 ghi số khác |
+| `std_function` | **`std::function<Sig>` — KIỂU STL**, tách riêng vì nó trả lời câu khác: *bitcast được không*. Ba bố cục (**64 / 40 / 32 B**, không có con số chung); `cl` và `clang` phải đồng ý về nó; `Sig` không đổi `sizeof`; ngân sách SBO **đếm bằng `operator new`** = **48 / 32 / 16 B** — nên "SBO 64 B" sai và **một ngưỡng SBO duy nhất cho mọi nền không tồn tại** | `theory/std_function_layout.py` (Windows + Linux); kiểm `F-*` **HỎNG khi đọc được 0 số từ IR** thay vì tính là "đồng ý" | `stdlib/FUNCTION-ABI.md` §1/§2 sai, `cl` và `clang` dùng hai header STL khác nhau, hoặc STL MSVC đổi ngưỡng SBO |
+| `stdfn_usage` | **Đo THẬT trên mã nguồn, không suy đoán**: clone **15 dự án C++ lớn** (godot, protobuf, opencv, tensorflow, llvm, fmt, spdlog, nlohmann, boost-signals2, imgui, abseil, grpc, redis-plus-plus, yaml-cpp, drogon), bỏ comment và chuỗi rồi phân loại từng `std::function` thành *qua biên* (tham số hàm / kiểu trả về / field trong header) hay *nội bộ*. Kết quả: **384 qua biên / 2396 lần xuất hiện**, **12/15 dự án** có nó trong chữ ký API | `theory/std_function_usage.py` | dự án không clone được bị tính là 0, hoặc bộ phân loại đếm cả comment/chỗi |
 
-Ngoài mười sáu khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
+| `stdfn_public` | Cùng dữ liệu, xếp theo **API công khai** (macro `dllexport`/`XXX_API`, `include/`) vs **nội bộ** (`detail/internal/impl/test`) vs **không rõ**. Kết quả: **328 công khai / 56 nội bộ / 0 không rõ**, **9/15 dự án** có ở API công khai | `theory/std_function_public.py` | còn dòng "không rõ" (bản đầu có **191/385** — đã soi tay 60 tệp và sửa; "không rõ" là chỗ giấu sai số) |
+
+| `stdfn_boundary` | **Câu quyết định**: `std::function` có nằm trên **ranh giới DLL/plugin/shared library** không (macro export/`visibility`, thư mục `plugin/extension/api`, `add_library(... SHARED ...)`). Kết quả: **23/1080 = 2.1%** nằm trong phạm vi đó, tập trung ở **3/15** dự án (godot, opencv, drogon) | `theory/std_function_boundary.py` | quét nhị phân thật; nếu `std::function` phổ biến qua DLL thì kết luận đổi tên `func<>` phải soát lại |
+| `stdfn_defer` | Khẳng định cho **quyết định tạm hoãn** kiểu `func<>` ([stdlib/FUNCTION-ABI.md](stdlib/FUNCTION-ABI.md) §4A): (H1) cú pháp `import cpp` có thật trong `../vyn/spec/*.md` — khớp `types.md`, `vyn05.md`; (H2) `std::function` ở API công khai 9/15 dự án, đọc từ kết quả đo thật; (H3) mục §4A tồn tại và điều kiện mở lại #1 chưa có bằng chứng; (H4) ba bố cục 64/40/32 B ⇒ một kiểu duy nhất không thể bitcast cả ba | `theory/std_function_defer.py` | H1 quét nhầm tài liệu Iris (tự chứng minh điều mình trích dẫn) — bản đầu đã mắc đúng lỗi này, nay chỉ quét `../vyn/spec` |
+| `type_class` | Phân loại kiểu "lạ" trên **4 nền**: `long double` = `double` trên MSVC nhưng `x86_fp80` trên Itanium; `__int128`/`_Float16` = **lỗi biên dịch** trên 32-bit; `double`/`float` đối chứng để phép đo không trống | `theory/type_class.py` | tìm `i128` trong IR (không bao giờ có) — đọc sai ra `i64`/`void`; hardcode đường dẫn Clang của Windows ⇒ đỏ trên WSL |
+| `g9_mangling` | **G9**: symbol thật của template trên 4 nền (`I..E` / `??$…@`), mã kiểu `i`/`l` và `H`/`J`, hai specialization **không trùng**, không có chữ thô. Bảng vàng cho bản sửa `mangle_args` | `theory/g9_mangling.py` | dò `int` bằng `IbE|IjE` (mã thật là `IiE`) ⇒ khẳng định đỏ dù dữ liệu đúng |
+| `odr_msvc` | **G9/ODR phía MSVC** bằng `cl.exe` 19.51 + `link.exe` thật: `tmax<long>` nằm ở section `selection 2 (pick any)` (COMDAT), `plainf` ở `selection 1` (đối chứng); link hai TU cùng instantiate không `LNK2005`; exe chạy in `7` | `theory/odr_msvc.py` | regex `\?` khớp mọi symbol ⇒ `weak=True` vô nghĩa; đọc `dumpbin` sai thứ tự ⇒ tưởng template là "thường" |
+| `mangle_clang_vs_cl` | **`clang -triple msvc` thay được `cl.exe`**: 12 kiểu (kể cả `unsigned long long` → `_K`), **12/12 khớp chính xác** ⇒ bảng vàng `g9_mangling` tái lập được không cần MSVC | `theory/mangle_clang_vs_cl.py` | regex `@Y[A-Z@\d]*` cắt cụt tên chứa `_` ⇒ 2/12 "khác" giả tạo |
+| `g9_type_codes` | **Bảng vàng mã kiểu** cho 12 kiểu builtin của Vyn, cả hai ABI: Itanium `a c d f h i j s t x y b`, MSVC `C D E F G H I _J _K M N _N` — **không theo thứ tự nào đoán được**; MSVC bỏ `unsigned`; 64 bit có tiền tố `_` ở MSVC | `theory/g9_type_codes.py` | gộp 12 kiểu một file ⇒ `define` xen kẽ ⇒ ghép lệch một bậc ở cả 10 dòng (nay đo từng kiểu một mình) |
+| `doc_for_dev` | `docs/FOR-DEV-TEAM.md` **không lạc hậu**: số khẳng định khớp `verify.py`, có đủ mục mangling, có G9 | `theory/doc_for_dev.py` | trang đó đã lạc hậu **hai lần** (13 khẳng định → 28; thiếu hẳn G9) và không phép đo nào bắt — đây là lý do script tồn tại |
+| `stdcall_x86` | **H1**: ba callconv × ba arity bằng `cl.exe` x86 — mangling `A`/`G`/`I` sau `Y`, `ret N` đọc từ **asm thật** (`/FAs`): `__cdecl` 0, `__stdcall` 24, `__fastcall` 16, `__fastcall(2 int)` = **0** vì tham số ở `ecx`/`edx` | `theory/h1_stdcall_x86.py` | bốn lỗi bộ đọc: chờ `@N` (chỉ có ở mangling C); `PROC..ENDP` bắt chéo block; `(\w+?)` dừng trước `@@` |
+| `stdcall_itanium` | **H1 phía Itanium**: mangled name luôn `_Z<len><name><types>`, không có chỗ cho callconv; `__attribute__((stdcall))` bị **bỏ qua** trên x86_64 | `theory/h1_stdcall_itanium.py` | tiêu chí sai: so số symbol trong khi ba hàm có ba tên |
+| `pmf_passing` | **H2**: PMF trên Itanium — x86 vào `byval` ra `sret`; x64 vào 2×`i64` ra `{i64,i64}`; đối chứng `void*`(ptr) và `long long`(i64) **cùng 8 B** ⇒ quy ước phụ thuộc **kiểu**, không **kích thước** | `theory/h2_pmf_passing.py` | tìm theo tên nguồn trong khi IR dùng tên mangled ⇒ **bảng trống mà exit 0**; tiêu chí H2-E đòi `ptr` (chỉ có ở x86) |
+| `libcxx_layout` | **H3**: 9 kiểu chạy thật dưới `-stdlib=libc++` và `libstdc++` — chỉ `string` khác (24 vs 32 B); `vector`/`optional`/`variant`/`unique_ptr`/`string_view` khớp byte | `theory/h3_libcxx.py` (**Linux-only**) | ba lần sửa bộ parse `-fdump-record-layouts` trước khi chuyển sang chạy chương trình in `sizeof` |
+| `stdfn_sbo` | **H4**: SBO thật của `std::function` bằng **đếm cấp phát** — libstdc++ **16 B**, libc++ **24 B**; `sizeof` không đổi theo 6 chữ ký | `theory/h4_stdfn_sbo.py` (**Linux-only**) | suy SBO = `sizeof − 8` ⇒ sai ở cả hai thư viện (16/24, không phải 24/40) |
+| `stdfn_sbo_msvc` | **H4/MSVC**: SBO thật bằng thay `operator new` — x64 `sizeof=64/SBO=48`, x86 `sizeof=40/SBO=32`, ngưỡng đo từng byte, **đơn điệu** | `theory/h4a_stdfn_sbo_msvc.py` | tiêu chí `sbo == sizeof − 16` đúng ở x64 nhưng **sai ở x86** (32 ≠ 24) — overhead là **con trỏ**, không phải 16 byte |
+| `float_aggregate` | **P4**: 9 hình dạng chứa `float`/`double` × 4 nền — MSVC x64 nén vào `i32`/`i64` hoặc `sret`, **không `xmm`**; Itanium x64 tách `coerce`; Itanium x86 luôn `sret` | `theory/p4_float_aggregate.py` | bốn lần sửa regex tên mangled trước khi đổi sang **1 hình dạng / 1 file** |
+| `pmf_code` | **G3-d**: mã kiểu PMF = `<callconv><cv><ref>A`; bảng bit thuộc tính `A/B/C/D` = không/const/volatile/const-volatile, `G/H` = `&/&&`; x64 **bỏ qua** callconv; **`noexcept` không mã hoá** | `theory/g3d_pmf_code.py` | tiền đề "noexcept đổi mã" của tôi **sai** — đó chính là kết quả đo |
+| `pmf_code_xcheck` | **G3-d**: `__stdcall` = `G` ở **cả** mã hàm (`?fs@@YGXH@Z`) và PMF; `const noexcept` == `const` ⇒ noexcept không vào mã | `theory/g3d_pmf_xcheck.py` | khai báo hàm **không có `define`** ⇒ 0 symbol; tiêu chí `CV-PHA-CONST` viết **ngược** |
+| `vbase_struct` | **P1**: struct by-value của lớp **kế thừa ảo** — luôn `sret`, riêng MSVC x86 dùng **`inalloca`**; `sizeof` **×8** (32 B x64 / 16 B x86 cho `{int}` + 1 base ảo); Itanium x86 **mù phân loại** | `theory/p1_vbase_struct.py` | **bốn** lần đỏ vì tiền đề (một luật cho bốn nền); `sizes()` dùng **cùng thư mục** ⇒ mất 3/4 nền mà vẫn in `DAT` |
+| `pmf_msvc` | **P2**: PMF phía **MSVC** — x86 có **ba** kích thước (4/8/**12 B**) và **ba** quy ước: vào `byval` cả ba, ra `i32`/`i64`/**`sret`**; x64 vào `ptr`, ra `ptr` (8 B) hoặc **`sret`** (16 B) | `theory/p2_pmf_msvc.py` | **năm** lỗi (lặp lỗi `typedef`; `sizes()` sai đối số ⇒ `{}` không lỗi; cắt chu kỳ sai; **tiền đề** đòi 16 B `sret`) |
+| `zti_deep` | **P3**: typeinfo cho **cây kế thừa sâu** — `sizeof(_ZTI)` = 16 B (không base) / **24 B ở 1, 3 và 5 tầng** / 56 B (đa kế thừa) / 40 B (base ảo); `dynamic_cast` đúng 2 chiều và trả **null** khi sai | `theory/p3_zti_deep.py` | **bốn** lỗi: hàm ảo thiếu thân; `all()` trên **danh sách rỗng** ⇒ 3 khẳng định ĐẠT với **0/0**; `static_cast` sai; patch script lỗi cú pháp |
+| `wide_types` | **§5**: `unique_ptr<T[]>` **không** thêm byte (4/4 môi trường); `wchar_t` **2 B MSVC** / **4 B Itanium** ở cả x86 và x64; mã mangling thật `w`/`Ds`/`Di`/`Du`, `char8_t` (`Du`) **khác** `unsigned char` (`h`) | `theory/s5_wide_types.py` | **bốn** lỗi ghép khóa (dict lồng vs phẳng ⇒ 4 HỎNG oan); và một **khẳng định sai của tôi** in đậm **trước khi đo** (`char8_t` "trùng mã") |
+
+Ngoài bốn mươi lăm khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
 (`abi_fixtures.py` và `vyn_lifetime_probe.py`). Hai dòng này *không* chặn: chúng đo Vyn hôm nay,
 không phải tuyên bố của tài liệu. Hôm nay dòng `vyn` ghi `0/30` vì G1/G2/G4 chưa đóng, và dòng
 `life` ghi `5/5 lỗ hổng còn` (khớp `stdlib/NONTRIVIAL-ELEM-ABI.md` §2.2).
@@ -56,7 +84,7 @@ Ghi rõ để không ai trích dẫn quá mức:
    tài liệu**; không cái nào link một module Vyn với C++ — đó là `theory/abi_fixtures.py`, hôm
    nay `0/30`. Nên "Linux xanh" nghĩa là *luật đã đo đúng*, **không** phải *Vyn đã đúng*.
    `linux_std` cũng chỉ đo **bố cục**, không chứng minh thunk S11 chạy được.
-   libc++ và macOS vẫn ngoài phạm vi. Máy không có WSL/Linux thì `linux_*` in `bo qua` và vẫn
+   **libc++: NAY ĐÃ ĐO** ([LIBCXX-LAYOUT.md](LIBCXX-LAYOUT.md), `libcxx_layout`) — `libc++-dev` có trong apt Debian; chỉ **macOS** vẫn ngoài phạm vi. Máy không có WSL/Linux thì `linux_*` in `bo qua` và vẫn
    tính là đạt (như `toolchain`), vì thiếu Linux không phải lỗi tài liệu.
 4. **Không** chứng minh layout bitfield, `#pragma pack`, `alignas` (nợ G10) — bảng chỉ đúng
    khi Vyn tính `sizeof`/`alignof` khớp MSVC.
@@ -129,6 +157,33 @@ con số đã đo: `windows` → `15/16` (`linux_mangle` là `n/a`, `exception` 
 target nó đo được "Win64 không tắt được `.pdata`" và "drop glue bị bỏ qua"), `linux` → `8/16`
 (thêm `exception`, `sexp`, `expected`). Số thật sẽ được ghi đè khi run kế tiếp; đừng trích con số kỳ vọng như bằng
 chứng.
+
+**Sau khi thêm `callable` (17 khẳng định)** — cũng là **kỳ vọng**, chưa có run nào:
+`windows` → `16/17` (`linux_mangle` là `n/a`), `linux` → `9/17`. Khác ba khẳng định trước,
+`callable` xanh trên **cả hai** job nhưng đo **những thứ khác nhau**: trên Windows nó đo
+`cl` x64+x86 + cross-link `clang`↔`cl`, trên Linux nó đo `clang++`/`g++` + cross-link
+`g++`↔`clang++`. Cột Itanium của bảng `CLASS-LAYOUT.md` chỉ được đối chiếu trên job Linux,
+cột MSVC chỉ trên job Windows — mỗi nền tự kiểm cột của mình, và đó là lý do khẳng định này
+**không** thay thế được cho một lần chạy đủ ba nền.
+
+**Sau khi tách tài liệu theo nền tảng, thêm `std_function`, ba phép đo trên dự án C++ thật,
+quyết định tạm hoãn `func<>`, phân loại kiểu "lạ" và G9 + ODR phía MSVC + H1–H4 + P4 (36 khẳng định)** — chạy
+**thật** trên máy Iris, không phải kỳ vọng:
+
+| Nền | `verify.py` | Ghi chú |
+|---|---|---|
+| Windows | **43/45** (2 Linux-only) | `callable` 13 kiểm tra, `pmf_cost` 5, `std_function` 4, ba phép đo trên dự án thật 3/3 mỗi phép, `stdfn_defer` 4, `type_class` 5, `g9_mangling` 4, `g9_type_codes` 12, `odr_msvc` 5, `mangle_clang_vs_cl` 2, `doc_for_dev` 3, `stdcall_x86` 7, `stdcall_itanium` 3, `pmf_passing` 7, `libcxx_layout` 7, `stdfn_sbo` 5, `stdfn_sbo_msvc` 2, `float_aggregate` 6, `tuple_layout` 5, `stdfn_cost` 5 × 3 nền, `fn_type_codes` 13, `pmf_code` 8, `pmf_code_xcheck` 6, `vbase_struct` 6, `pmf_msvc` 7, `zti_deep` 12, `wide_types` 10 |
+| Linux (WSL Debian 12) | **29/45** | 13 dòng "không kiểm được" (cần MSVC/`cl.exe` — `golden`, `doc_table`, `crosslink`, `probes`, `stl_parity`, `ownership`, `string_family`, `elem_life`, `expected`, …) |
+| `tuple_layout` | **H7**: `tuple` **đảo ngược** thứ tự khai báo, **không** tối ưu kích thước; MSVC = Itanium **8/8 từng byte** | `theory/h7_tuple_layout.py` (**Windows-only**) | câu hỏi trong `UNWRITTEN` **sai tiền đề** |
+| `stdfn_cost` | **H5**: cấp phát trả lúc **tạo** (+47…+270 chu kỳ), **không** phải lúc gọi (Δ ≤ 1.6 chu kỳ); đếm cấp phát 0/1 đúng ngưỡng SBO | `theory/h5_stdfn_cost.py` | **bảy** lỗi, sáu là trình biên dịch **xoá phép đo** và cho số *đẹp hơn thực tế* |
+| `fn_type_codes` | **G3**: mã kiểu hàm — Itanium `F…E`, MSVC `P6A`/`$$A6A`/`A6A`; `void(void)` = `$$A6AXXZ` không có `@Z`; con trỏ hai cấp `PEA` x64 / `PA` x86 | `theory/g3_fn_type_codes.py` | hai lỗi **cú pháp** (abstract declarator) có thông báo lỗi trỏ sai chỗ; **hai khẳng định rỗng `True`** tự bắt được trước khi vào tài liệu |
+
+Việc tách này không chỉ đổi chỗ: `callable` trước đây đo **lẫn** hai loại (tính năng ngôn ngữ
++ `std::function`), nên một phép đo có 3 nhóm kiểm tra trả lời 3 câu hỏi khác nhau và tài liệu
+`FUNCTION-ABI.md` phải mang cả class/kế thừa — trong khi class là **tính năng ngôn ngữ**, phải
+mô tả theo nền tảng đích như `TYPE-MAP.md`. Nay: `docs/windows/CLASS-LAYOUT.md` +
+`docs/linux/CLASS-LAYOUT.md` cho tính năng ngôn ngữ, `docs/stdlib/FUNCTION-ABI.md` cho kiểu
+STL, và hai khẳng định `callable` / `std_function` tương ứng.
 
 Dòng Linux đáng chú ý: `linux_mangle OK … khop 8 symbol; string [abi:cxx11]=True
 span Lm..615=True` — tức bảng `ABI-SYMBOLS.md` §4A được xác nhận trên **một máy khác**

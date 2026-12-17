@@ -313,6 +313,14 @@ B1–B6 xanh thì phần chuyển **biến mất**; nếu không, shim cộng th
 
 ## 12. Việc tiếp theo
 
-Sau kiểu này: **`function<Sig>` / callback** — nhưng nó là **cơ chế** (SBO 64 B MSVC / 40 B x86,
+Sau kiểu này: **`function<Sig>` / callback** — nhưng nó là **cơ chế** (SBO thật 48 B MSVC x64 / 32 B x86,
 con trỏ thành viên, ai sở hữu `env`), không chỉ là kiểu, nên phải làm sau khi chính sách "con trỏ
 hàm & con trỏ thành viên" ([DESIGN-BACKLOG.md](DESIGN-BACKLOG.md) §2) xong.
+
+**Đã đo xong phần bit:** con trỏ hàm/PMF (tính năng ngôn ngữ) ở
+[windows/CLASS-LAYOUT.md](windows/CLASS-LAYOUT.md) + [linux/CLASS-LAYOUT.md](linux/CLASS-LAYOUT.md)
+(claim `callable`), và `std::function` (kiểu STL) ở [stdlib/FUNCTION-ABI.md](stdlib/FUNCTION-ABI.md) (claim `std_function`).
+Hai con số của dòng trên cần sửa: SBO **thật** là 48 B (x64) / 32 B (x86) — 64/40 B là *cả object*;
+và `std::function` là **64/40/32 B** ở ba nền nên **không** bitcast được. Thêm nữa, con trỏ thành
+viên **không phải một con trỏ** (8 B đơn kế thừa → 16 B đa kế thừa trên MSVC; **luôn 16 B** trên
+Itanium), nên "cặp `{fn, env}` hai từ" chỉ đúng cho con trỏ hàm trần.

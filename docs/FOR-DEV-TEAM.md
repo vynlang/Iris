@@ -9,7 +9,8 @@
 > Hiện trạng đo ngày 2026-12-12, Vyn `0.6.0` (`dec8e07`), `cl.exe 19.51.36248` + `g++ 12.2.0`,
 > x64 + x86, **hai ABI song song**.
 > Hàng nào cũng **tái sinh được** bằng lệnh trong cột cuối — không có con số nào ở đây là
-> chép miệng.
+> chép miệng. Số liệu của chính trang này được kiểm bằng `python theory/doc_for_dev.py`
+> (khẳng định `doc_for_dev`): nó đỏ khi trang lạc hậu so với `verify.py`.
 
 ## 0. Hôm nay Iris đỏ ở đâu
 
@@ -63,6 +64,7 @@ Chuỗi này độc lập hoàn toàn với ABI: chỉ cần `vyn-stage0`, khôn
 |---|---|---|
 | **A3** | `T*`/`T&`/`const T&` phải có **mã riêng** (hôm nay dùng chung `AAV`/`PAV` → hai overload link nhầm); `_ZTV`→`??_7`, slot dtor `??_G` | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §3 B3, §5; [ABI-VTABLE.md](ABI-VTABLE.md) §2 |
 | **A4** | đa kế thừa đa hình: vptr phụ + adjustor thunk | [ABI-MAP.md](ABI-MAP.md) §2.2 |
+| **A5** | **G9**: template specialization vào symbol bằng **chữ** (`mangle_args`) thay vì mã kiểu của ABI → `tmax<int64>` gọi vào `tmax<int32>`, hoặc không gặp C++ lúc link. **Fix rẻ nhất không cần làm đúng**: từ chối rõ khi chưa mangle được (R1–R5) | [TEMPLATE-MANGLING.md](TEMPLATE-MANGLING.md) §6.2 đặc tả, §6.3 tiêu chí nghiệm thu |
 
 A1+A2 đóng ⇒ L0/L1 mở ⇒ đo chi phí gọi được ([NEXT-STEPS.md](NEXT-STEPS.md) §5 chuỗi M).
 
@@ -98,6 +100,33 @@ Bốn điều cần biết trước khi động vào mã, mỗi điều đã là
 ngay; trên Linux nó **không** lộ. Vì vậy fixture Linux phải so **cả chữ ký IR**, không chỉ
 tên — nếu không, "link được" không có nghĩa là "gọi đúng".
 
+## 3c. G9 — mangling template: **bảng vàng đã có**, không phải đi đo lại
+
+G9 là nợ **S1** (link được nhưng gọi sai/hỏng lúc chạy). Tin tốt: Iris đã đo xong **toàn bộ**
+bảng vàng, nên đây là dòng hiếm hoi đội **không phải đo lại từ đầu** — chỉ phải làm đúng, hoặc
+**từ chối rõ** rồi làm đúng sau.
+
+| Cần gì | Có ở đâu |
+|---|---|
+| Mã kiểu 12 kiểu builtin, **cả hai ABI** | [TEMPLATE-MANGLING.md](TEMPLATE-MANGLING.md) §2A — `theory/g9_type_codes.py` (12/12) |
+| Symbol thật, 4 nền, thường + lồng nhau + non-type param | same §1, §3 — `theory/g9_mangling.py` (4/4) |
+| Điều kiện **phải từ chối** (R1–R5) + tiêu chí nghiệm thu | same §6.2, §6.3 |
+| ODR/COMDAT: hai TU cùng instantiate có lỗi link không | same §5 — `odr_msvc.py` (5/5), cả hai ABI đều **gộp**, không `LNK2005` |
+| `clang` có thay `cl.exe` khi đo không | same §5.1 — **12/12** khớp, nên đo được cả trên CI Linux |
+
+Ba điều **không đoán được**, phải tra bảng:
+
+1. **MSVC bỏ qua `unsigned`**: `uint32` → `I`, chỉ `long` có dấu mới là `J`. Itanium thì **phân
+   biệt** (`i` vs `j`).
+2. **64 bit có tiền tố `_` ở MSVC** (`_J`, `_K`), **không** ở Itanium (`x`, `y`). Tự viết `"J"`
+   cho `int64` ⇒ symbol **thiếu `_`** ⇒ sai im lặng.
+3. **Itanium dùng `S0_`/`T0_` quy chiếu ngược**, không chép lại tham số. Chép lại thì symbol vẫn
+   sai dù trông đúng.
+
+**Đường rẻ nhất (mức M1)**: không cần mô hình mangle đầy đủ — chỉ cần **error** thay vì sinh symbol
+sai khi gặp R1–R5 (struct/enum, template lồng, non-type param, variadic, kiểu "lạ"). Đặc tả và
+tiêu chí nghiệm thu chạy được ở §6.2–§6.3 của tài liệu trên.
+
 ## 4. Đừng đoán — Iris đã tự sai bốn lần
 
 Khi viết tài liệu này, bốn giả định **suy ra từ đọc spec** đã bị phép đo bác bỏ
@@ -115,7 +144,8 @@ theo dtor của chính kiểu, thiếu đệ quy field — đó là V2). Sửa d
 cd D:\project\vyn-iris
 python theory/abi_fixtures.py            # chuoi A: 0/30 -> 30/30
 python theory/vyn_lifetime_probe.py      # chuoi V: in CAP/OK/CHG cho tung lo hong
-python verify.py                         # toan bo: 13 khang dinh + 2 dong INFO
+python verify.py                         # toan bo: 45 khang dinh + 2 dong INFO
+python theory/doc_for_dev.py             # chinh trang nay: so lieu con khop? (F1-F3)
 python theory/abi_linux.py               # Linux: mangling g++ vs clang++, vtable Itanium
 ```
 

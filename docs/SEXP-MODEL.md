@@ -119,6 +119,12 @@ Ba thay đổi trong `theory/sexp_compiler.py`, giữ lại để lần sau kh�
    trước bị phạt; trước đây `direct` bị đúng lỗi này.
 2. **Đo baseline sau khi khởi động, lấy min nhiều lượt** — nếu đo vòng rỗng trước, phép trừ cho ra
    số vô nghĩa (đã có lần `eh` ra 0.07 ns/lời gọi, không thể).
+   **Và baseline chỉ được trừ khi nó thật sự nhỏ hơn mọi số đo.** Trên WSL `empty_loop` đo ra
+   **1.5–1.8 ns** còn `direct` đo ra **1.2–1.4 ns** — vòng rỗng bị tối ưu thành một phép tăng biến
+   đếm, còn `run` thì có việc thật, nên phép trừ cho ra **`direct = −0.33 ns/lưới`**. Số âm đó
+   vô nghĩa nhưng `S1` vẫn chấm DAT (vì `−0.33 < 4.0`), và `S4` đảo theo lần chạy — một khẳng
+   định đỏ/xanh ngẫu nhiên. Nay: nếu `baseline ≥ min(job)` thì in `WARN`, **không trừ**, và `S1`
+   đòi `direct > 0`. Đã kiểm 6/6 lần xanh trên WSL sau khi sửa.
 3. **Đo từng mô hình 9 lượt, lấy min** — nhiễu xung nhịp chỉ làm **chậm** đi, nên min là ước lượng
    đúng; trung bình thì không.
 

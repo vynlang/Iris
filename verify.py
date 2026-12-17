@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import platform
+import os
 import re
 import subprocess
 import sys
@@ -146,6 +147,37 @@ def check_crosslink() -> tuple:
     if bad:
         return False, "; ".join("%s: %s" % (t, v.get("why") or ",".join(v["bad"])) for t, v in bad)
     return True, ", ".join("%s %d hinh dang 2 chieu" % (t, v["shapes"]) for t, v in res.items())
+
+
+def _stdfn_corpus():
+    """Kho ban sao 15 du an, de ba phep do dung chung. Tra ve duong dan hoac None."""
+    home = Path(os.path.expanduser("~"))
+    want = home / ".cache" / "vyn-iris" / "stdfn-corpus"
+    have = sum(1 for d in want.iterdir() if (d / ".git").exists()) if want.is_dir() else 0
+    if have < 15:
+        # Chua co (hoac chi mot phan): clone mot lan, cham nhung chi mot lan.
+        code, out, secs = run("_stdfn_corpus.py", timeout=2400)
+        if code != 0:
+            return None, out.strip().splitlines()[-1] if out.strip() else "clone that bai"
+    return want, ""
+
+
+def check_corpus(how: str) -> tuple:
+    script = {"sfu": "std_function_usage.py", "sfp": "std_function_public.py",
+              "sfb": "std_function_boundary.py"}[how]
+    prefix = {"sfu": "std_function_usage: ", "sfp": "std_function_public: ",
+              "sfb": "std_function_boundary: "}[how]
+    corp, err = _stdfn_corpus()
+    if corp is None:
+        return None, "khong co ban sao 15 du an (%s) — khong kiem duoc o day" % err
+    t0 = time.time()
+    r = subprocess.run([PY, str(THEORY / script), "--corpus", str(corp)],
+                       capture_output=True, text=True, timeout=1800, cwd=str(ROOT))
+    out = (r.stdout or "") + (r.stderr or "")
+    secs = round(time.time() - t0, 1)
+    tail = [l for l in out.strip().splitlines() if l.strip()][-1:]
+    ok = r.returncode == 0 and prefix in out
+    return ok, "%s (%.1fs, exit %d)" % (tail[0].strip() if tail else "?", secs, r.returncode)
 
 
 def check_script(script: str, want: str) -> tuple:
@@ -297,10 +329,48 @@ CLAIMS = [
     ("exception", "chinh sach exception o bien do duoc (6 kiem tra)", "exc"),
     ("sexp", "mo hinh try vs expected do duoc (6 kiem tra)", "sexp"),
     ("expected", "ABI optional/expected tren MSVC va Itanium (15 kiem tra)", "exp"),
+    ("callable", "ABI con tro ham / thanh vien (tinh nang ngon ngu, theo nen tang)", "fn"),
+    ("pmf_cost", "chi phi goi qua bien: PMF vs thunk extern \"C\" (5 kiem tra)", "pc"),
+    ("std_function", "ABI std::function<Sig>: bo cuc + ngan sach SBO", "sfn"),
+    ("stdfn_usage", "do THAT tren 15 du an C++ lon: std::function qua bien API", "sfu"),
+    ("stdfn_public", "do THAT: std::function o API CONG KHAI (export/include)", "sfp"),
+    ("stdfn_boundary", "do THAT: std::function qua BIEN MODULE THAT (DLL/plugin)", "sfb"),
+    ("stdfn_defer", "quyet dinh TAM HOAN kieu func<>: import cpp la duong chinh thuc", "sfd"),
+    ("type_class", "phan loai kieu 'la' (long double, __int128, _Float16) qua bien ABI", "tc"),
+    ("g9_mangling", "G9: symbol THAT cua template tren 4 nen (bang vang de sua mangle)", "g9"),
+    ("odr_msvc", "G9/ODR: cl.exe + link.exe THAT — template la COMDAT (pick any), link 2 TU OK", "om"),
+    ("mangle_clang_vs_cl", "G9: clang -triple msvc thay duoc cl.exe (12/12 kieu khop)", "mc"),
+    ("g9_type_codes", "G9: bang vang ma kieu 12 kieu builtin cho ca hai ABI", "gtc"),
+    ("doc_for_dev", "trang danh cho doi trien khai khong lac hau so voi verify.py", "dfd"),
+    ("stdcall_x86", "H1: __stdcall/__fastcall x86 — mangling + callee-pop + thanh ghi", "scx"),
+    ("stdcall_itanium", "H1: Itanium KHONG co callconv thu hai (attribute bi bo qua)", "si"),
+    ("pmf_passing", "H2: PMF di byval/sret/coerce theo ABI — quy uoc phu thuoc KIEU", "pp"),
+    ("libcxx_layout", "H3: libc++ vs libstdc++ — chi `string` khac, con lai bitcast duoc", "lcx"),
+    ("stdfn_sbo", "H4: SBO cua std::function theo chu ky — do bang dem cap phat", "sbo"),
+    ("stdfn_sbo_msvc", "H4/MSVC: SBO = sizeof - 2*con tro, do bang operator new", "sbom"),
+    ("float_aggregate", "P4: struct chua float/double — MSVC x64 nen kieu NGUYEN, khong xmm", "fa"),
+    ("tuple_layout", "H7: tuple<A,B,C> DAO NGUOC thu tu khai bao, 4 nen giong nhau", "tl"),
+    ("stdfn_cost", "H5: cap phat cua std::function tra luc TAO, khong phai luc GOI", "fcost"),
+    ("fn_type_codes", "G3: ma kieu HAM trong mangling — Itanium F..E, MSVC P6A/$$A6A", "ftc"),
+    ("pmf_code", "G3-d: ma kieu PMF — <callconv><cv><ref>A; noexcept KHONG ma hoa", "pmf"),
+    ("pmf_code_xcheck", "G3-d: __stdcall=G o ca ma HAM va PMF; noexcept khong vao ma", "pmx"),
+    ("vbase_struct", "P1: struct by-value lop ke thua ao — luon sret/inalloca, sizeof x8", "vbs"),
+    ("pmf_msvc", "P2: PMF phia MSVC — ba nguong 4/8/12 B x86, chieu vao va ra nguoc nhau", "pm2"),
+    ("zti_deep", "P3: typeinfo cay ke thua sau — __si giu 24 B moi do sau; virtual => __vmi", "zti"),
+    ("wide_types", "§5: unique_ptr<T[]> khong them byte; wchar_t 2 B MSVC / 4 B Itanium", "wdt"),
 ]
 
 # Khang dinh doc lap voi MSVC: tren nen khong co cl.exe thi van phai chay.
-LINUX_CLAIMS = {"lx", "lg", "lm", "ld", "sexp", "exp"}
+LINUX_CLAIMS = {"lx", "lg", "lm", "ld", "sexp", "exp", "fn", "pc", "sfn",
+                "sfu", "sfp", "sfb", "sfd", "tc", "g9", "gtc", "dfd", "si", "pp", "lcx", "sbo", "fa", "ftc", "pmf", "pmx", "vbs", "pm2", "zti", "wdt"}
+
+# Khang dinh chi chay duoc tren LINUX (can libc++). Tren Windows chung phai bao
+# "khong kiem duoc o day", KHONG duoc bao SAI.
+LINUX_ONLY_CLAIMS = {"lcx", "sbo"}
+
+# Khang dinh chi chay duoc tren WINDOWS (can cl.exe). Tren Linux phai bao
+# "khong kiem duoc o day", KHONG duoc bao SAI.
+WINDOWS_ONLY_CLAIMS = {"sbom", "tl", "scx", "pm2"}
 
 
 def main() -> int:
@@ -327,10 +397,18 @@ def main() -> int:
                 note = fp["clang"][:40] if ok else "thieu " + ", ".join(miss)
                 if ok and on_windows() and "Microsoft" not in fp["cl"]:
                     ok, note = None, "clang co nhung khong goi duoc cl.exe — bo qua"
+            elif on_windows() and how in LINUX_ONLY_CLAIMS:
+                # Khang dinh can libc++ (Linux). Tren Windows khong co libc++ =>
+                # "khong kiem duoc o day", khong phai SAI.
+                ok, note = None, "khong co libc++ tren nen nay — bo qua"
             elif not on_windows() and how not in LINUX_CLAIMS:
                 # MSVC-only claim tren nen khong co cl.exe: khong phai loi tai lieu,
                 # ma la "khong kiem duoc o day". `linux_std` la khang dinh Linux.
                 ok, note = None, "khong co MSVC tren nen nay — bo qua"
+            elif not on_windows() and how in WINDOWS_ONLY_CLAIMS:
+                # Can cl.exe (MSVC STL). Tren Linux khong co => "khong kiem duoc
+                # o day", khong phai SAI.
+                ok, note = None, "can cl.exe (MSVC) — khong kiem duoc o day"
             elif how == "sweep":
                 code, out, _ = run("abi_sweep.py", timeout=300)
                 ok = code == 0
@@ -355,6 +433,63 @@ def main() -> int:
                 ok, note = check_script("sexp_compiler.py", "sexp: ")
             elif how == "exp":
                 ok, note = check_script("expected_layout.py", "expected: ")
+            elif how == "fn":
+                ok, note = check_script("callable_layout.py", "callable: ")
+            elif how == "pc":
+                ok, note = check_script("pmf_cost.py", "pmf_cost: ")
+            elif how == "sfn":
+                ok, note = check_script("std_function_layout.py", "std_function: ")
+            elif how == "om":
+                ok, note = check_script("odr_msvc.py", "odr_msvc: ")
+            elif how == "scx":
+                ok, note = check_script("h1_stdcall_x86.py", "stdcall_x86: ")
+            elif how == "wdt":
+                ok, note = check_script("s5_wide_types.py", "wide_types: ")
+            elif how == "zti":
+                ok, note = check_script("p3_zti_deep.py", "zti_deep: ")
+            elif how == "pm2":
+                ok, note = check_script("p2_pmf_msvc.py", "pmf_msvc: ")
+            elif how == "vbs":
+                ok, note = check_script("p1_vbase_struct.py", "vbase_struct: ")
+            elif how == "pmf":
+                ok, note = check_script("g3d_pmf_code.py", "pmf_code: ")
+            elif how == "pmx":
+                ok, note = check_script("g3d_pmf_xcheck.py", "pmf_code_xcheck: ")
+            elif how == "ftc":
+                ok, note = check_script("g3_fn_type_codes.py", "fn_type_codes: ")
+            elif how == "fcost":
+                ok, note = check_script("h5_stdfn_cost.py", "stdfn_cost: ")
+            elif how == "tl":
+                ok, note = check_script("h7_tuple_layout.py", "tuple_layout: ")
+            elif how == "fa":
+                ok, note = check_script("p4_float_aggregate.py", "float_aggregate: ")
+            elif how == "sbom":
+                ok, note = check_script("h4a_stdfn_sbo_msvc.py", "stdfn_sbo_msvc: ")
+            elif how == "sbo":
+                ok, note = check_script("h4_stdfn_sbo.py", "stdfn_sbo: ")
+            elif how == "lcx":
+                ok, note = check_script("h3_libcxx.py", "libcxx_layout: ")
+            elif how == "pp":
+                ok, note = check_script("h2_pmf_passing.py", "pmf_passing: ")
+            elif how == "si":
+                ok, note = check_script("h1_stdcall_itanium.py", "stdcall_itanium: ")
+            elif how == "dfd":
+                ok, note = check_script("doc_for_dev.py", "doc_for_dev: ")
+            elif how == "gtc":
+                ok, note = check_script("g9_type_codes.py", "g9_type_codes: ")
+            elif how == "mc":
+                ok, note = check_script("mangle_clang_vs_cl.py", "mangle_clang_vs_cl: ")
+            elif how == "g9":
+                ok, note = check_script("g9_mangling.py", "g9_mangling: ")
+            elif how == "tc":
+                ok, note = check_script("type_class.py", "type_class: ")
+            elif how == "sfd":
+                ok, note = check_script("std_function_defer.py", "std_function_defer: ")
+            elif how in ("sfu", "sfp", "sfb"):
+                # Ba phep do nay clone CUNG 15 repo tu GitHub. Clone lai ba lan lam
+                # tong ~25 phut -> vuot timeout 600 s (da xay ra that). Cach dung:
+                # dung mot kho ban sao, clone MOT lan roi ca ba doc chung.
+                ok, note = check_corpus(how)
             elif how == "lx":
                 ok, note = check_linux_std()
             elif how == "lg":

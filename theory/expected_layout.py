@@ -275,6 +275,7 @@ def main() -> int:
     line_opt_b16 = find(defs, "take_opt_b16").get("line", "")
     line_make_i = find(defs, "make_opt_i").get("line", "")
     line_make_t12 = find(defs, "make_opt_t12").get("line", "")
+    line_make_b16 = find(defs, "make_opt_b16").get("line", "")
     line_s8 = find(defs, "take_s8").get("line", "")
     line_nc8 = find(defs, "take_nc8").get("line", "")
     line_make_s8 = find(defs, "make_s8").get("line", "")
@@ -303,8 +304,13 @@ def main() -> int:
     else:
         check("C2", line_opt_t12.count("i64") >= 2 and indirect(line_opt_b16),
               "Itanium: 16 B -> 2 thanh ghi; 24 B -> bo nho")
-        check("C3", "sret" not in line_make_i and "{ i64, i64 }" in line_make_t12,
-              "Itanium: 8 B -> RAX; 16 B -> RAX:RDX")
+        # make_opt_t12 (T12 = 16 B): hai thanh ghi { i64, i64 } -> RDI:RSI.
+        # make_opt_b16 (Big16 = 24 B): byval align 8 -> ptr.
+        # make_opt_i (8 B): thanh ghi i64, tra ve RAX.
+        check("C3", "sret" not in line_make_i
+              and bool(re.search(r"\{ i64, i64 \}", line_make_t12))
+              and indirect(line_make_b16),
+              "Itanium: 8 B -> thanh ghi (RAX); 16 B -> { i64, i64 } (RAX:RDX); 24 B -> byval(ptr)")
 
     # Vi tu phan loai: POD 8 B vs lop 8 B co ctor/copy nguoi dung.
     # Ca hai ABI deu dat NC8 vao bo nho -> Itanium phan loai theo TRIVIAL,

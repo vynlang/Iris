@@ -13,6 +13,11 @@
 > Bảng dưới chỉ đúng cho Windows: `long` 8 B trên Linux, `wchar_t` 4 B, `int64` có **hai** mã
 > (`l` hoặc `x`) — đừng chép bảng này sang Linux.
 >
+> **Cùng loại tài liệu, khác chủ đề:** [CLASS-LAYOUT.md](CLASS-LAYOUT.md) — class, kế thừa,
+> **Cùng loại tài liệu, khác chủ đề:** [TYPE-CLASS.md](TYPE-CLASS.md) — class, kế thừa,
+> kế thừa ảo, method ảo và con trỏ thành viên trên **cùng nền này** (MSVC ABI). Trang này nói
+> về *kiểu* (số nguyên, con trỏ, mangling); trang kia nói về *lớp*. Hai trang không thay nhau.
+>
 > **Quy ước chốt (2026-12-07):** `uint8/int8 … uint64/int64` là kiểu **nguyên thuỷ của Vyn**
 > (bit chính xác); mọi kiểu còn lại (`int`, `long`, `long long`, `size`, `iptr`…) là kiểu
 > **thuần C**, độ rộng lấy theo `--target` — giống clang, **không khoá cứng**.

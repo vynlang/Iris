@@ -1,5 +1,31 @@
 # ABI của `optional<T>` và `expected<T,E>` — MSVC và Itanium
 
+> ## ⚠️ Trạng thái 0.7.0 — đọc trước
+>
+> **Bố cục "Vyn" mà trang này đề xuất (payload@0, tag sau payload) KHÔNG phải bố cục Vyn 0.7.0
+> đang chạy.** Đo ngày 2026-12-25 bằng stage 1 (`theory/std8_layout.py`, 123/123, Win64 = Linux)
+> và đối chiếu STL thật (`stl.cpp`/`stl2.cpp`):
+>
+> | Kiểu | Vyn 0.7.0 | C++ (`std::`, MSVC + libstdc++) | Bitcast? |
+> |---|---|---|---|
+> | `optional<int32>` | **8 / 4** `{i1@0, i32@4}` | 8 / 4 `{payload@0, tag@4}` (bytes `0700000001000000`) | **không** |
+> | `optional<int64>` | **16 / 8** `{i1@0, i64@8}` | 16 / 8 `{payload@0, tag@8}` | **không** |
+> | `expected<int32,int32>` | **12 / 4** `{i1@0, i32@4, i32@8}` | 8 / 4 `{union@0, tag@4}` (Linux byte 5 padding rác) | **không** |
+> | `expected<int64,int32>` | **24 / 8** `{i1@0, i64@8, i32@16}` | 16 / 8 `{payload@0, tag@8}` | **không** |
+>
+> - Vyn đặt `hasValue` **ở đầu** (offset 0), payload sau; C++ đặt payload ở 0, tag **ở cuối**.
+>   Vyn không dùng union nên `expected<int,int>` 12 B vs 8 B (và 24 vs 16).
+> - Calling convention (đo asm, `STD8-ABI.md` §4): Vyn trả `optional` bằng `%al`+`%edx`,
+>   `expected` bằng `%al`+`%edx`+`%ecx`; C++ Win trả `sret %rcx` (kể cả 8 B), Linux 8 B gói `%rax`,
+>   16 B `%rax`+`%rdx`. **Lệch** ở cả hai nền.
+> - **Quyết định:** không bitcast; nếu buộc qua biên theo giá trị thì dùng **thunk** (đổi thứ tự
+>   trường + tag-last), chờ G4. Tên `optional`/`expected` giữ nguyên, không hứa bitcast.
+> - Bug `sizeof` phụ thuộc thứ tự import (S-F1) không đụng các kiểu này (không chứa `Arena`).
+>
+> Phần còn lại của trang giữ nguyên làm **số đo C++** và **cơ sở lịch sử** của đề xuất — đọc mọi
+> bảng "Vyn" bên dưới như *đề xuất cũ*, không phải mã 0.7.0. Nguồn chân lý hiện tại:
+> [stdlib/STD8-ABI.md](stdlib/STD8-ABI.md) và [stdlib/FINDINGS-v0.7.0.md](stdlib/FINDINGS-v0.7.0.md).
+
 > **Trạng thái: đặc tả đề nghị, đã đo trên 3 trong 4 nền.** Bố cục khớp **từng byte** giữa MSVC STL
 > và libstdc++; calling convention **khác nhau ở ba chỗ** (§4), trong đó chỗ nguy hiểm nhất là
 > **trả về của object 8 B** — nó lệch vì hai ABI dùng hai vị từ phân loại khác nhau (§5), và nếu
@@ -11,16 +37,18 @@
 
 ## 0. Chốt trước, giải thích sau
 
-| # | Quyết định | Căn cứ |
+| # | Quyết định (đề xuất cũ) | Căn cứ / trạng thái 0.7.0 |
 |---|---|---|
-| 1 | Vyn có **một** bố cục cho `optional<T>` và `expected<T,E>`, dùng chung cả bốn nền | payload @0, tag byte ngay sau payload — đo được **giống nhau** trên MSVC STL và libstdc++ |
-| 2 | **Được bitcast** sang `std::optional`/`std::expected` **chỉ khi** `T`/`E` trivial **và** 6 điều kiện §7 xanh | đó là toàn bộ nội dung §7, không phải "vì giống `sizeof`" |
-| 3 | Ngoài điều kiện đó: **chuyển bằng hàm** ở biên, không bitcast | §8 |
-| 4 | Vyn phải phát `optional`/`expected` là kiểu **trivially copyable NHƯNG có default ctor do người dùng** — đúng hai tính chất của `std::optional`, không phải một | §5 — thiếu một trong hai là sai **im lặng** trên một trong hai nền |
-| 5 | Tên kiểu của Vyn là **`optional<T>` / `expected<T,E>`** (bỏ tiền tố `std::`, như `string`/`vector`) | S-spec; `sexpected` trong `SEXP-MODEL.md` chỉ là tên nháp của bài đo |
+| 1 | ~~Vyn có **một** bố cục cho `optional<T>` và `expected<T,E>`, dùng chung cả bốn nền — payload@0, tag byte ngay sau payload~~ | ❌ **0.7.0 làm ngược:** `{hasValue@0, value, error}`, tag **ở đầu**, không union. C++ mới là payload@0, tag cuối. Đo được **giống nhau** giữa MSVC và libstdc++ là bố cục **C++**, không phải Vyn |
+| 2 | ~~**Được bitcast** sang `std::optional`/`std::expected` khi `T`/`E` trivial và §7 xanh~~ | ❌ **không bitcast** cho Vyn 0.7.0 (lệch layout + calling convention); nếu bắt buộc qua biên: thunk |
+| 3 | Ngoài điều kiện đó: **chuyển bằng hàm** ở biên, không bitcast | giữ — §8 |
+| 4 | Vyn phải phát `optional`/`expected` là kiểu **trivially copyable NHƯNG có default ctor do người dùng** | cơ sở lịch sử của §5; Vyn 0.7.0 có `hasValue` tường minh, không bitcast nên điều kiện này không còn là cổng ABI |
+| 5 | Tên kiểu của Vyn là **`optional<T>` / `expected<T,E>`** (bỏ tiền tố `std::`) | giữ tên; **không** đi kèm lời hứa bitcast |
 
 Điều **không** được suy ra từ tài liệu này: "giống `sizeof` thì bitcast được". Giống `sizeof` là
-điều kiện **cần**, không phải điều kiện **đủ** — §5 và §7 nói phần còn lại.
+điều kiện **cần**, không phải điều kiện **đủ** — §5 và §7 nói phần còn lại. Với Vyn 0.7.0 thì
+ngay cả điều kiện cần cũng **không** đạt: `optional<int>` cùng `sizeof` 8 nhưng tag và payload
+ngược chỗ (`{i1@0, i32@4}` vs `{payload@0, tag@4}`), `expected<int,int>` lệch 12 vs 8.
 
 ## 1. Phạm vi và cách đo
 
@@ -233,7 +261,9 @@ Bitcast `vyn::optional<T>` ↔ `std::optional<T>` chỉ được phép khi **c�
 | B5 | object chỉ được **truyền/nhận by value**, không gọi method của `std` trên nó, không lưu vào `std` container | method của `std` giả định bất biến nội bộ của nó |
 | B6 | cùng **một** phiên bản STL của cùng target; fixture xanh | MSVC STL đổi bố cục giữa các toolset là chuyện có thật |
 
-B1–B4 kiểm được **ngay trong mã**, không cần tin tài liệu:
+B1–B4 kiểm được **ngay trong mã**, không cần tin tài liệu (**lưu ý 0.7.0:** `vyn_optional` dưới
+đây là bố cục **đề xuất cũ**; Vyn 0.7.0 là `{bool hasValue; T value;}` — đo `optional<int>` 8/4
+`{i1@0, i32@4}`, nên `static_assert` với mẫu này sẽ **đỏ** trên 0.7.0; giữ lại làm đối chứng):
 
 ```cpp
 // fixture cho một cặp (T, E) cụ thể — phải biên dịch được trên CẢ HAI nền
@@ -242,7 +272,7 @@ B1–B4 kiểm được **ngay trong mã**, không cần tin tài liệu:
 #include <type_traits>
 
 template <class T>
-struct vyn_optional {          // bố cục Vyn: payload @0, tag 1 byte @sizeof(T)
+struct vyn_optional {          // ĐỀ XUẤT CŨ: payload @0, tag 1 byte @sizeof(T)
     T          value;
     unsigned char has_value;
 };
@@ -269,7 +299,8 @@ Bốn trường hợp, và cách xử lý **khác nhau** — đừng gộp:
 
 | Tình huống | Cách làm | Chi phí |
 |---|---|---|
-| `T`/`E` trivial, B1–B6 xanh | **bitcast**, không sinh mã | 0 |
+| **Vyn 0.7.0 (mọi `T`,`E`)** | layout `{hasValue, value, error}` lệch C++ + calling convention lệch ⇒ **thunk** `hasValue`/payload ↔ `tag`/payload + sret nếu cần; **không bitcast** | 1 lời gọi mỗi chiều |
+| `T`/`E` trivial, B1–B6 xanh (chỉ khi Vyn đổi về bố cục đề xuất) | **bitcast**, không sinh mã | 0 |
 | `T`/`E` không trivial, **cùng ngữ nghĩa** | hàm chuyển: construct `std` từ `vyn` (gọi ctor), destruct đúng thứ tự | 1 lời gọi + ctor/dtor mỗi chiều |
 | Bố cục lệch (STL đổi, hoặc `T` lạ) | hàm chuyển theo từng field, **không** `memcpy` | 1 lời gọi + copy |
 | `expected<void,E>` | chuyển tag + `E`; **không** chuyển 4 byte không xác định | 1 lời gọi |

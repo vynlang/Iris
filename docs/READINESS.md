@@ -21,11 +21,12 @@
 | 3 | Vtable / RTTI | 🟢 **đủ** — `_ZTV`/`_ZTI` 3 hình dạng, cây sâu ([ABI-VTABLE.md](ABI-VTABLE.md), [RTTI-DEEP.md](RTTI-DEEP.md)); `??_7`/`??_G` đo xong | 🔴 A3/A4/A7 chưa làm | chặn L2 |
 | 4 | Calling convention | 🟢 **đủ** — 17+9 hình dạng × 4 nền: `byval`/`sret`/`coerce`/`inalloca` ([HANDOFF-G2-G4.md](HANDOFF-G2-G4.md), [FLOAT-AGGREGATE.md](FLOAT-AGGREGATE.md), [VBASE-STRUCT.md](VBASE-STRUCT.md), [PMF-PASSING.md](PMF-PASSING.md), [PMF-MSC.md](PMF-MSC.md)) | 🔴 A2/A6 chưa làm | **chặn L1** |
 | 5 | Exception / unwind | 🟡 **cố ý mỏng** — [EXCEPTION-POLICY.md](EXCEPTION-POLICY.md) tạm chốt | ⚪ chưa | chặn L3 |
-| 6 | Chi phí gọi | 🟡 **một phần** — `std::function`/callback đo xong ([STDFN-COST.md](STDFN-COST.md)), **chi phí gọi Vyn↔C++ chưa đo được** | ⚪ bị chặn bởi 2+4 | không |
+| 6 | Chi phí gọi | 🟡 **một phần** — `std::function`/callback đo xong ([STDFN-COST.md](STDFN-COST.md)); M1 (scalar) đo được trên 0.7.0: Linux T2/T3/T4/T3c/T5c + Windows T4/T3c/T5 chạy đúng 31/31, nhưng **A2/A4 chưa đạt ⇒ chưa phân biệt được** ([ABI-CALL-COST.md](ABI-CALL-COST.md) §10) | ⚪ T2/T3 Windows chờ A1/A2; `Pair`/L2 chờ A6/L2 | không |
 | 7 | Bố cục kiểu STL | 🟢 **đủ** — `stl_parity` 54/54, `string`/`vector`/`tuple`/`unique_ptr`/libc++ ([H3](LIBCXX-LAYOUT.md), [H7](TUPLE-LAYOUT.md), [WIDE-TYPES.md](WIDE-TYPES.md)) | — | không |
 
 **Năm trên bảy mặt cắt đặc tả đã đủ.** Hai cái còn lại (#5, #6) **không phải việc Iris**: #5 chờ
-runtime thật, #6 chỉ đo được khi #2 và #4 **mã** xong.
+runtime thật; #6 đã có phép đo M1 (một phần, scalar — chưa kết luận được), phần còn lại chờ
+A1/A2/A6 + L2.
 
 ## 2. Bảng đối chiếu — bốn mức tương thích
 
@@ -33,10 +34,15 @@ runtime thật, #6 chỉ đo được khi #2 và #4 **mã** xong.
 |---|---|---|---|---|
 | **L0** | hàm tự do không mang kiểu class | 🟢 | 🔴 | `0/30` |
 | **L1** | struct by-value, tham chiếu, con trỏ | 🟢 | 🔴 | `0/30` |
-| **L2** | gọi ảo xuyên biên | 🟢 | 🔴 | chưa có |
-| **L3** | RTTI / `dynamic_cast` | 🟢 (đo xong) | 🔴 | chưa có |
+| **L2** | gọi ảo xuyên biên | 🟢 | 🟡 Linux: A7 chạy thật trừ chuỗi dtor base (L-F4); Windows 🔴 | **Linux 20/21** (`abi_l2_linux.py`) |
+| **L3** | RTTI / `dynamic_cast` | 🟢 (đo xong) | 🔴 | chưa có (chờ D3) |
 
 `theory/abi_fixtures.py` hôm nay: **`0/30 dong dat, 30 dong do`**.
+Kiểm lại trên Vyn 0.7.0 (2026-12-24): vẫn `0/30`, `vyn_lifetime_probe.py` vẫn `5/5 GAP`.
+Cổng Linux mới: `abi_fixtures_linux.py` `0/30` (symbol Itanium 30/30 đúng, IR 0/30 — thiếu A6),
+`abi_crosslink_linux.py` `28/30` (chỉ `U24` sai thật khi link + chạy với g++), và
+**`abi_l2_linux.py` `20/21`** (fixture L2 thật: 9/9 lời gọi ảo hai chiều, `_ZTV`/`_ZTI`/`_ZTS`/
+`_ZThn16_` + slot dtor đúng; chỉ `dtor_base` đỏ vì `~DB` của Vyn không gọi `~DA` — L-F4).
 
 Không một dòng nào trong 30 dòng đó đỏ vì **thiếu đặc tả**. Cả ba nguyên nhân đều đã có đặc tả
 từ trước khi việc này được hỏi:
@@ -71,7 +77,7 @@ Không phải "nhiều" — và không cái nào chặn L0/L1:
 |---|---|---|
 | `arc_ptr` bố cục 8+8 + thứ tự bộ nhớ (A8) | ⚪ chờ `spawn`/thread — [NEXT-STEPS.md](NEXT-STEPS.md) §3 | không |
 | `#pragma pack`/bitfield/`alignas` (G10) | 🧊 đóng băng, ba điều kiện mở ([PACK-BITFIELD.md](PACK-BITFIELD.md)) | không |
-| Chi phí gọi Vyn↔C++ (mặt cắt #6) | ⚪ **không đo được** cho tới khi mã chạy | không |
+| Chi phí gọi Vyn↔C++ (mặt cắt #6) | 🟡 **đã đo một phần (M1, scalar)** — chưa kết luận "rẻ hơn"; A2/A4 chờ mã/L2 ([ABI-CALL-COST.md](ABI-CALL-COST.md) §10) | không |
 | `char8_t` như kiểu hạng nhất | ⛔ **việc Vyn (F11)**, không phải ABI | không |
 
 Ba dòng đầu đã ghi rõ **chờ cái gì**. Không dòng nào là "Iris lười".
@@ -112,6 +118,7 @@ có sẵn, nên thêm một bản sao chỉ tạo thêm chỗ lạc hậu.
 python verify.py                    # 43/45 Windows, 29/45 Linux — 0 dòng SAI
 python theory/abi_fixtures.py       # 0/30 -> 30/30   (cổng chuỗi A)
 python theory/vyn_lifetime_probe.py # 5/5 -> 0/5 GAP  (cổng chuỗi V)
+python theory/abi_l2_linux.py       # 20/21 -> 21/21  (L2 vtable/RTTI/thunk Linux)
 ```
 
 Trang này **phải sửa** khi: `abi_fixtures.py` khác `0/30`, hoặc một dòng §1/§2/§5 của

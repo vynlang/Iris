@@ -1,5 +1,26 @@
 # Bố cục bộ nhớ & ABI của `string` / `string_view` / `span<T>` / `vector<T>`
 
+> ## ⚠️ Trạng thái 0.7.0 — đọc trước
+>
+> **Thực tế Vyn 0.7.0 đã vượt qua phần "bố cục Vyn" của trang này.** Bố cục chuẩn hiện hành và
+> quyết định bitcast/thunk/tên nằm ở **[STD8-ABI.md](STD8-ABI.md)**; bug `sizeof`/`slice<T>` ở
+> **[FINDINGS-v0.7.0.md](FINDINGS-v0.7.0.md)**.
+>
+> - Vyn 0.7.0 có `string` = **32 B** `{ptr@0, len@8, cap@16, Arena@24}` (không SSO),
+>   `vector<T>` = **32 B** cùng 4 trường, `slice<T>` = **16 B** `{ptr@0, len@8}`. Vyn **không
+>   còn `string_view` riêng** trong `std/` 0.7.0; `optional`/`expected` giữ bố cục Vyn riêng
+>   (xem [EXPECTED-ABI.md](../EXPECTED-ABI.md)).
+> - Hệ quả: **không bitcast** `string`/`vector<T>` sang `std::string`/`std::vector<T>` ở bất kỳ
+>   thư viện nào; `slice<T>` khớp layout `std::span<T>` cả hai nền nhưng by-value chỉ khớp Linux.
+>   Các mục S3/S4/S6/S7/S9/S11/S12/S13/S14 dưới đây mô tả **thiết kế đề xuất cũ**, không phải mã
+>   đang chạy — trạng thái từng dòng ghi ở cột `TT` của bảng §0.
+> - **Sửa** câu sai cũ: `std::string_view` của MSVC là `{ptr@0, len@8}` còn của **libstdc++ là
+>   `{len@0, ptr@8}`** (cùng 16 B, **đảo trường**; đo lại 2026-12-25, `STD8-ABI.md` §3). Chỉ
+>   `std::span<T>` mới `{ptr@0, len@8}` ở cả hai. Mọi chỗ bên dưới từng nói "string_view giống
+>   nhau" đã được sửa theo số đo này.
+> - Số đo C++ của MSVC/libstdc++/libc++ trong trang này vẫn là số đo thật của chúng; phần
+>   "đối chiếu Vyn" là thứ đã thay đổi.
+
 > **Nguyên tắc:** đây là thư viện chuẩn **của Vyn**, có ABI riêng — tên kiểu riêng, symbol
 > riêng, bất biến riêng. Nó **không** phải `std::` của C++ và không vay ABI của ai.
 >
@@ -16,29 +37,30 @@
 > Debug (/MDd). **Và Linux thật:** WSL `Debian 12`, `g++ 12.2.0` x86_64 — `theory/linux_std.py`
 > (§2.9). Mọi con số dưới đây là output máy; lệnh tái lập ở §10.
 >
-> **Một đặc tả, hai thunk** — đây là quyết định của trang: bố cục định nghĩa **một lần** cho
-> mọi target (S11), thứ đổi theo target chỉ là **bốn thunk** ở biên (§2.7), và trong bốn thì ba
-> không cần tồn tại: `string_view`, `span<T>`, `vector<T>` giống hệt nhau ở MSVC **và** libstdc++
-> (§2.9 đo). Chỉ `string` phải qua thunk khi sang Linux.
+> **Một đặc tả, hai thunk** — ~~quyết định cũ của trang~~ (xem banner đầu trang): `span<T>` và
+> `vector<T>` giống nhau giữa MSVC và libstdc++; **`string_view` thì không** — libstdc++ là
+> `{len@0, ptr@8}` còn MSVC là `{ptr@0, len@8}` (cùng 16 B, đảo trường; đo lại 2026-12-25,
+> `STD8-ABI.md` §3). Trong Vyn 0.7.0 không có `string_view` riêng và `string`/`vector<T>` không
+> bitcast nên phần thunk dưới đây chỉ còn là **thiết kế đề xuất lịch sử**, không phải mã đang chạy.
 
 ## 0. Tóm tắt quyết định
 
-| Mã | Quyết định | Lý do |
-|---|---|---|
-| **S1** | `string_view` = `{ptr, len}` | cùng bit với `std::string_view`; truyền tham số 0 chi phí |
-| **S2** | `span<T>` = `{ptr, len}` | cùng bit với `std::span<T>` |
-| **S3** | `string` = `{union{char buf[16]; char* ptr}; len; cap}` | cùng bit với `std::string` của **target** (MSVC x64 32 B, x86 24 B) |
-| **S4** | `vector<T>` = `{first, last, end}` | cùng bit với `std::vector<T>` (24 B / 12 B) |
-| **S5** | Chỉ `T` trivial qua biên ABI | `std::vector<T>` gọi `T::~T`; Vyn không có hook đó |
-| **S6** | `string`/`vector<T>` cấp bằng CRT heap; phía C++ phải /MD | hai bên free chéo được; /MT phá vỡ |
-| **S7** | Chỉ bitcast khi `_ITERATOR_DEBUG_LEVEL == 0` | Debug đổi kích thước (40/32 thay vì 32/24) |
-| **S8** | `string` là kiểu **của Vyn**: symbol `Ustring@@`, không phải `V?$basic_string@…@std@@` | ABI riêng; tương thích bit là *tính chất đo được*, không phải định nghĩa |
-| **S9** | Cấp phát theo cùng ngưỡng 15/31/47/… và 1.5x của MSVC, không cấp đúng `len` | nếu không, `push_back` đầu tiên phía C++ sẽ cấp phát lại |
-| **S10** | Bố cục do Vyn **định nghĩa trước**, rồi *kiểm* xem có khớp STL không; STL đổi thì Vyn **không** đổi theo | ABI của Vyn không được phụ thuộc phiên bản thư viện bên ngoài |
-| **S11** ✅ | **Một** bố cục cho mọi target; khác biệt platform nằm trong **thunk chuyển đổi** ở biên, không trong kiểu | giữ move/copy nội bộ Vyn thuần `memcpy`; `string` cần thunk cho libstdc++/libc++ (§2.9 đo thật), `vector<T>` **không cần thunk ở đâu cả** |
-| **S12** | `basic_string<C>` dùng **cùng** bố cục với `string`; `len`/`cap` đếm **ký tự**, không phải byte | đo: `wstring`/`u16string`/`u32string` đều 32 B (x64) / 24 B (x86), `len` ở offset 16, `cap` ở 24 (§2.8) |
-| **S13** | SSO = `16 / sizeof(C) - 1` **ký tự** (15/7/3), suy ra từ `cap` như S3 | đo: `cap()` của chuỗi rỗng = 15/7/3; giống nhau trên x64 và x86 |
-| **S14** | Cấp `(cap + 1) * sizeof(C)` byte; **không** hứa khớp từng bước tăng trưởng của MSVC cho `C` khác 1 | đo: cap 114 (C=2) ⇒ 230 B, cap 121 (C=4) ⇒ 488 B; các dãy tăng khác nhau theo `sizeof(C)` |
+| Mã | TT | Quyết định (đề xuất cũ) | Lý do / trạng thái 0.7.0 |
+|---|---|---|---|
+| **S1** | ❌ | `string_view` = `{ptr, len}` | **sai**: Vyn 0.7.0 **không còn `string_view`** trong `std/`; và libstdc++ `std::string_view` là `{len@0, ptr@8}`, chỉ MSVC mới `{ptr@0, len@8}` (đo lại, §2.9/sửa đính chính) |
+| **S2** | ❌ | `span<T>` = `{ptr, len}` | Vyn 0.7.0 đổi thành **`slice<T>`** `{ptr@0, len@8}` 16 B — khớp `std::span<T>` layout cả 2 nền; by-value chỉ Linux khớp (STD8-ABI §4) |
+| **S3** | ❌ | `string` = `{union{char buf[16]; char* ptr}; len; cap}` | Vyn 0.7.0: **32 B** `{ptr@0, len@8, cap@16, Arena@24}`, **không SSO** — khác MSVC lẫn libstdc++/libc++ |
+| **S4** | ❌ | `vector<T>` = `{first, last, end}` | Vyn 0.7.0: **32 B** `{ptr@0, len@8, cap@16, Arena@24}` (4 trường) — khác `std::vector` 24 B |
+| **S5** | ✅ | Chỉ `T` trivial qua biên ABI | giữ — `std::vector<T>` gọi `T::~T`; Vyn không có hook đó |
+| **S6** | ❌ | `string`/`vector<T>` cấp bằng CRT heap; phía C++ phải /MD | Vyn 0.7.0 cấp qua **`Arena`** (trường `arena_`), không phải CRT heap; không hứa free chéo |
+| **S7** | ❌ | Chỉ bitcast khi `_ITERATOR_DEBUG_LEVEL == 0` | **không áp**: Vyn 0.7.0 không bitcast `string`/`vector<T>` |
+| **S8** | ✅ | `string` là kiểu **của Vyn**: symbol `Ustring@@`, không phải `V?$basic_string@…@std@@` | giữ — ABI riêng, tên riêng |
+| **S9** | ❌ | Cấp phát theo cùng ngưỡng 15/31/47/… và 1.5x của MSVC | Vyn 0.7.0 **không SSO**, không cấp qua CRT — chính sách 1.5x không áp |
+| **S10** | ✅ | Bố cục do Vyn **định nghĩa trước**, rồi *kiểm* xem có khớp STL không; STL đổi thì Vyn **không** đổi theo | giữ — nay là "đo và không hứa khớp" |
+| **S11** | ⚠️ mở | **Một** bố cục cho mọi target; khác biệt nằm trong **thunk** ở biên | **mâu thuẫn với 0.7.0**: `string`/`vector<T>` không bitcast ở đâu để thunk; calling convention aggregate lệch C ABI trên cả 2 nền (L-F1/A6; `slice↔span` chỉ Linux khớp). Là **quyết định mở** của dự án/Olympia — xem STD8-ABI §0/§5 |
+| **S12** | ❌ | `basic_string<C>` dùng cùng bố cục với `string` | Vyn 0.7.0 không có `basic_string<C>`/`wstring`/`u16string`/`u32string` trong `std/`; phần §2.8 là số của C++ |
+| **S13** | ❌ | SSO = `16 / sizeof(C) - 1` ký tự | Vyn 0.7.0 không có SSO; phần đo 15/7/3 là của MSVC |
+| **S14** | ❌ | Cấp `(cap + 1) * sizeof(C)` byte | không áp cho Vyn 0.7.0 (không `basic_string<C>`, cấp qua `Arena`) |
 
 S10 là khác biệt then chốt so với "làm cho giống STL": nguồn chân lý là tài liệu này, không phải
 `<xstring>`. Nếu bản MSVC sau đổi `std::string`, Vyn vẫn 32 byte và vẫn đúng; chỉ đường
@@ -259,8 +281,9 @@ Bốn ràng buộc:
 
 1. **Chỉ chuyển nhượng khi cùng heap** (§4). Khác CRT ⇒ luôn copy, không steal.
 2. Chuyển theo giá trị: thunk ghi thẳng vào slot `sret` của bên gọi, không tạo bản trung gian.
-3. `string_view` **không cần** thunk — cả ba đều là `{ptr, len}` 16 byte (§2.5). Nên tham số mặc
-   định là `string_view`; `string` chỉ xuất hiện khi thật sự chuyển quyền sở hữu.
+3. ~~`string_view` **không cần** thunk — cả ba đều là `{ptr, len}` 16 byte (§2.5).~~ **Sai** với
+   libstdc++: `std::string_view` ở đó là `{len, ptr}` (đảo trường; đo lại 2026-12-25). Chỉ
+   `std::span<T>` mới `{ptr, len}` cả ba. (Vyn 0.7.0 dùng `slice<T>` cho tầng mượn.)
 4. Với libc++ còn một cạm bẫy ngữ nghĩa: chuỗi 16–22 byte là **lớn** với Vyn nhưng **SSO** với
    libc++, nên thunk phải chọn dạng theo ngưỡng của **đích**, không theo ngưỡng của nguồn.
 
@@ -300,9 +323,13 @@ Từ mười hai dòng đó, câu trả lời cho "**một đặc tả, hai thun
 | | MSVC | libstdc++ | Thunk? |
 |---|---|---|---|
 | `string` | bit giống hệt | `cap`@2 thay vì @3 | **có**, 3 word (nhánh lớn) / `memcpy` 16 B (nhánh SSO) |
-| `string_view` | `{ptr,len}` | `{ptr,len}` | không |
+| `string_view` | `{ptr,len}` | **`{len,ptr}`** | **có** (đảo trường — sửa 2026-12-25) |
 | `span<T>` | `{ptr,len}` | `{ptr,len}` | không |
 | `vector<T>` | `{first,last,end}` | `{first,last,end}` | **không** |
+
+Ghi chú 0.7.0: bảng trên là **giữa hai STL C++**. Vyn 0.7.0 `string` 32 B 4 trường và
+`vector<T>` 32 B 4 trường **không bitcast** sang bảng này; `slice<T>` mới khớp `std::span<T>`
+(xem `STD8-ABI.md`).
 
 Nghĩa là "viết stdlib một lần" **đúng như thiết kế**, với đúng một ngoại lệ: `string` cần thunk
 ở biên Linux. Chín trên mười kiểu xuất xưởng không cần — vì vector không có SSO, không union,
@@ -384,6 +411,11 @@ cục. Nếu TU của người dùng đã có `::string`, buộc phải đổi t
 buộc của "bỏ `std::`", không phải lỗi của thiết kế; tài liệu này chọn đúng như vậy.
 
 ### 3.2. Bốn kiểu
+
+> **Đề xuất cũ — Vyn 0.7.0 đã làm khác.** Thực tế 0.7.0 (`STD8-ABI.md` §2):
+> `string` = 32 B `{ptr, len, cap, Arena}` (không SSO), `vector<T>` = 32 B cùng 4 trường,
+> `slice<T>` = 16 B `{ptr, len}` (không có `string_view` riêng). Khối dưới đây giữ lại để đối
+> chiếu lịch sử, **không** phải bố cục đang chạy.
 
     // tầng mượn — con trỏ + độ dài, không sở hữu
     struct string_view { const char* ptr; size_t len; }        // 16 B / 8 B
@@ -559,6 +591,10 @@ Nói cho cân, để tài liệu không thành quảng cáo:
 
 ## 7. `vector<T>` và `span<T>`
 
+> **Trạng thái 0.7.0:** `vector<T>` của Vyn là **32 B** `{ptr, len, cap, Arena}` — **không**
+> bitcast sang `std::vector<T>` (24 B); tầng mượn của Vyn là `slice<T>` ↔ `std::span<T>` (layout
+> khớp, by-value chỉ Linux). Các dòng dưới đây là thiết kế đề xuất cũ.
+
 - `vector<T>` = `{first, last, end}`, giống hệt `std::vector<T>` — **cả ba** thư viện chuẩn
   (MSVC, libstdc++, libc++) đều dùng đúng hình dạng này (§2.6), nên vector bitcast được ở mọi
   target, không như `string`.
@@ -574,6 +610,10 @@ Nói cho cân, để tài liệu không thành quảng cáo:
 - `span<T>` ↔ `std::span<T>`: 16 byte, `{ptr, len}`; đã `static_assert` + memcpy qua lại.
 
 ## 8. Khi nào KHÔNG bitcast
+
+> **0.7.0 chốt:** `string`/`vector<T>` **không** bitcast sang `std::string`/`std::vector<T>` ở
+> bất kỳ thư viện nào (kể cả MSVC); `slice<T>` bitcast layout được với `std::span<T>` cả hai
+> nền nhưng chỉ by-value trên Linux. Bảng dưới là quy tắc của thiết kế đề xuất cũ.
 
 | Tình huống | Xử lý |
 |---|---|

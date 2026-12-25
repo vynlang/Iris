@@ -15,3 +15,4 @@ iris-*/
 # Ket qua do cac script ghi ra (verify.py, pmf_cost.py --out, call_cost.py)
 results_*.json
 verify.json
+!results_m1.json

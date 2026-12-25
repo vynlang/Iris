@@ -8,6 +8,16 @@
 >
 > Đo bằng `theory/h3_libcxx.py` (khẳng định `libcxx_layout`, **7/7**) — chạy **chương trình
 > thật**, không parse tài liệu.
+>
+> **Lưu ý 0.7.0 (2026-12-25):**
+> - Kết luận "khop tung byte" ở trên là **giữa libc++ và libstdc++**, không áp cho Vyn. Riêng
+>   `std::string_view` chỉ khớp **`sizeof` 16**: libstdc++ là `{len@0, ptr@8}` còn MSVC là
+>   `{ptr@0, len@8}` (đo `stl.cpp`, `STD8-ABI.md` §3); thứ tự trường của libc++ chưa đo lại trong
+>   đợt này nên không khẳng định "khớp từng byte" cho nó.
+> - **Vyn 0.7.0:** `string` 32 B `{ptr,len,cap,Arena}` (không SSO), `vector<T>` 32 B 4 trường,
+>   `slice<T>` 16 B `{ptr,len}` khớp `std::span<T>`; `unique_ptr<T>` 8 B chỉ khớp layout, **không**
+>   by-value; `optional`/`expected` bố cục Vyn `{bool@0, T, …}` **khác** `{payload@0, tag}` của cả
+>   ba STL. Xem [STD8-ABI.md](stdlib/STD8-ABI.md) §3–§5.
 
 ## 0. Cách gỡ bế tắc "không có libc++"
 
@@ -102,7 +112,7 @@ memcpy. Điều này **thu hẹp** đề nghị "bitcast có điều kiện" c�
 | **H3-a** | Sửa `VERIFY.md` §3: "libc++ ngoài phạm vi" → **đo được** trên Debian (`libc++-dev`) | Iris ✅ (trang này) |
 | **H3-b** | `string` qua biên: **luôn** qua thunk đọc `cap`/`size`/`data` đúng thứ tự thư viện đích | ABI (quy ước gọi `string`) |
 | **H3-c** | `optional`/`variant` qua biên: **hàm chuyển**, không memcpy (cờ không đảm bảo) | ABI |
-| **H3-d** | `vector<T>`/`unique_ptr`/`string_view`: bitcast **an toàn** — đã đo khớp | ABI — không phải thiết kế mới |
+| **H3-d** | `vector<T>`/`unique_ptr`/`string_view`: bitcast **an toàn** — đã đo khớp **giữa libc++ và libstdc++** (chỉ `sizeof` cho `string_view`; thứ tự trường cần đo lại). **Không áp cho Vyn 0.7.0**: `vector<T>` 32 B 4 trường, `unique_ptr<T>` chỉ layout không by-value, `string_view` Vyn không còn; `slice<T>` ↔ `std::span<T>` mới khớp `{ptr,len}` | ABI — không phải thiết kế mới |
 
 ## 5. Phản chứng — nếu bảng sai thì đo ra sao
 

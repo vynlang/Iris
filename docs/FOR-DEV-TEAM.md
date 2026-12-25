@@ -7,7 +7,9 @@
 > `file:dòng`, có lệnh đo lại, và có tài liệu đặc tả nếu cần đọc chi tiết.
 >
 > Hiện trạng đo ngày 2026-12-12, Vyn `0.6.0` (`dec8e07`), `cl.exe 19.51.36248` + `g++ 12.2.0`,
-> x64 + x86, **hai ABI song song**.
+> x64 + x86, **hai ABI song song**; đo lại trên **0.7.0** (`3cb3c78`, stage 1) ngày 2026-12-24/25
+> (`abi_fixtures.py` vẫn `0/30`, Linux `abi_crosslink_linux.py` 28/30 + `abi_l2_linux.py` 20/21,
+> `std8_layout.py` **123/123**) — xem mục **3d**.
 > Hàng nào cũng **tái sinh được** bằng lệnh trong cột cuối — không có con số nào ở đây là
 > chép miệng. Số liệu của chính trang này được kiểm bằng `python theory/doc_for_dev.py`
 > (khẳng định `doc_for_dev`): nó đỏ khi trang lạc hậu so với `verify.py`.
@@ -127,6 +129,27 @@ Ba điều **không đoán được**, phải tra bảng:
 sai khi gặp R1–R5 (struct/enum, template lồng, non-type param, variadic, kiểu "lạ"). Đặc tả và
 tiêu chí nghiệm thu chạy được ở §6.2–§6.3 của tài liệu trên.
 
+## 3d. Đợt đo 0.7.0 — 8 kiểu `std/` + `rt.__vyn_file` (đo xong, không phải "chưa có")
+
+Đo bằng `theory/std8_layout.py` (**123/123**, Win64 = Linux, stage 1) ngày 2026-12-25; đối chiếu
+STL thật (clang++/MSVC STL trên Windows, g++/libstdc++ trong WSL). Quyết định bitcast/thunk/tên
+cho từng kiểu ở **[stdlib/STD8-ABI.md](stdlib/STD8-ABI.md)**; bug kèm `file:dòng` ở
+**[stdlib/FINDINGS-v0.7.0.md](stdlib/FINDINGS-v0.7.0.md)**.
+
+| # | Hiện tượng | Mức | `file:dòng` | Đề xuất |
+|---|---|---|---|---|
+| **S-F1** | `sizeof` phụ thuộc **thứ tự `import`**; struct có trường `Arena` bị tính **0 byte**: `import string;` → `sizeof(string)` = 24 (đúng 32); `import string; import arena;` → 24; `import arena; import string;` → 32; `struct Pre { Arena a; uint64 b; }` = 8 (đúng 16); `struct B { Arena a; }` = 0 (Win) / 1 (Linux) | **P0** | `selfhost/hir/hir_builder.vyn:505` (`ssize_[li] = 0`), `:2247`, `:2287-2300`, `:2312`, `:2774-2788`; `:4688` (gọi `layout_struct(i)` trong `build_structs()`, `i = 0..n-1` theo thứ tự đăng ký) | `struct_size` phải tính layout khi chưa có (ví dụ `ssize_ = -1` rồi gọi `layout_struct` nếu `< 0`), hoặc xếp layout theo DFS phụ thuộc; thêm test 4 ca `import` |
+| **S-F2** | `slice<T>` instantiate hỏng: Win64 `--llvm` exit 1 `type mangling is out of scope for H6.2b` (vẫn ghi partial IR, không `define`); Linux exit 0 nhưng `declare` trùng `_ZN5sliceIiE10Ev` ×2 / `_ZN5sliceIiE10E2[]` ×2 → clang lỗi `invalid redefinition of function` | **P1** | `emitter.vyn:4464` (`vt_emit_spec_value :4455-4462`), `std/slice.vyn:21-23` | mở mangle template cho `slice`; khử `declare` trùng |
+
+**Kết luận đã chốt cho 8 kiểu (không đổi mã Vyn):** giữ nguyên tên hiện có, tên **không** hứa
+bitcast; **không** bitcast `string`/`vector<T>`/`hash_map`/`hash_set`/`optional`/`expected`/
+`unique_ptr<T>` (chỉ `unique_ptr<T>` khớp layout 8 B nhưng C++ là nontrivial → hidden ref/`sret`);
+`slice<T>` ↔ `std::span<T>` khớp layout 16 B cả hai nền nhưng **by-value chỉ Linux**; by-value
+aggregate ngoài `slice` **chờ G4/A6** (cùng gốc L-F1/A6: IR Vyn phát `%struct.*` trần, không
+`byval`/`sret`/`coerce`); `rt.__vyn_file` 8 B `{uint64 handle}` = `FILE*`, không export, chờ
+Olympia quyết; `hash_map`/`hash_set` giữ tên riêng, **không hứa interop**. S11 (một đặc tả + thunk)
+mâu thuẫn 0.7.0 — quyết định mở của dự án/Olympia. **Không đổi 45 khẳng định chặn của `verify.py`.**
+
 ## 4. Đừng đoán — Iris đã tự sai bốn lần
 
 Khi viết tài liệu này, bốn giả định **suy ra từ đọc spec** đã bị phép đo bác bỏ
@@ -147,6 +170,8 @@ python theory/vyn_lifetime_probe.py      # chuoi V: in CAP/OK/CHG cho tung lo ho
 python verify.py                         # toan bo: 45 khang dinh + 2 dong INFO
 python theory/doc_for_dev.py             # chinh trang nay: so lieu con khop? (F1-F3)
 python theory/abi_linux.py               # Linux: mangling g++ vs clang++, vtable Itanium
+python theory/std8_layout.py             # std/ 8 kieu + rt.__vyn_file: 123/123 (can IRIS_VYN = stage 1 0.7.0)
+python theory/std8_layout.py --expect fixed   # ky vong sau khi sua S-F1: sf1:* = 32/32/32/32/16/16; 0.7.0 ra 117/123
 ```
 
 `verify.py` **in `CHG`** khi một lỗ hổng vừa được vá (không chỉ in đỏ), nên bạn không cần

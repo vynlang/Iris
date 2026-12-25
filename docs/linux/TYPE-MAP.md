@@ -63,9 +63,10 @@ Cột "g++" và "clang++" là `nm` trên object thật của cùng một TU; c�
 | `float32` | `float` | 32 | `f` | `f` | `f` | `M` ❌ |
 | `float64` | `double` | 64 | `d` | `d` | `d` | `N` ❌ |
 
-**Quyết định cần chốt cho `int64`/`uint64` trên Linux:** Vyn phải map sang **một** trong hai
-(`l` hoặc `x`) — không có cách nào đúng cho cả hai. Đề xuất: chọn `l` (`long`) vì đó là
-`int64_t` của glibc; C++ nào khai báo `long long` thì phải **nói ra** (một attribute hoặc
+**Đã chốt (2026-12-25, Iris ↔ đội Vyn):** Vyn map `int64`→`l` (`long`), `uint64`→`m`
+(`unsigned long`) — LP64, `int64_t`/`uint64_t` của glibc; **không** đổi sang `x`/`y`. C++ nào khai
+báo `long long`/`unsigned long long` sẽ ra `x`/`y` và **link fail** với Vyn (`l`/`m`) — đó là
+hành vi mong muốn (linker bắt được); muốn dùng `long long` phải **nói ra** (một attribute hoặc
 một hàm `abi_` rõ ràng). Ghi vào CHANGELOG, không để ngầm.
 
 ### 2.2. Kiểu thuần C và kiểu phụ

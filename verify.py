@@ -222,6 +222,66 @@ def check_lifetime_status() -> tuple:
     return True, "con %d/%d lo hong vong doi phan tu (khop tai lieu)" % (gaps, total or 5)
 
 
+def _dong_dat(out: str):
+    """Doc dong ket thuc '<dat>/<tong> dong dat, <do> dong do.' cua hai cong Linux."""
+    m = re.search(r"(\d+)/(\d+) dong dat(?:, (\d+) dong do)?", out)
+    if not m:
+        return None
+    return m.group(1), m.group(2), m.group(3) or "0"
+
+
+def _skip_line(out: str, default: str) -> str:
+    for line in out.splitlines():
+        s = line.strip()
+        if s and not s.startswith("|"):
+            return s[:120]
+    return default
+
+
+def check_linux_vyn_status() -> tuple:
+    """Cong Linux: Vyn sinh symbol Itanium + IR x64 so voi bang vang clang.
+    INFO, khong chan: thieu Vyn/clang hay script chua chay duoc => bo qua."""
+    try:
+        code, out, secs = run("abi_fixtures_linux.py", timeout=300)
+    except subprocess.TimeoutExpired:
+        return True, "qua thoi gian — bo qua (trang thai, khong phai khang dinh)"
+    r = _dong_dat(out)
+    if r is None:
+        why = _skip_line(out, "exit %d" % code)
+        return True, "khong chay duoc (%s) — bo qua (trang thai, khong phai khang dinh)" % why
+    return True, "Vyn Linux dat %s/%s (%s dong do; symbol Itanium + IR x64)" % r
+
+
+def check_linux_xlink_status() -> tuple:
+    """Cross-link that Vyn <-> g++ trong WSL. INFO, khong chan:
+    thieu Vyn/WSL hay script chua chay duoc => bo qua."""
+    try:
+        code, out, secs = run("abi_crosslink_linux.py", timeout=300)
+    except subprocess.TimeoutExpired:
+        return True, "qua thoi gian — bo qua (trang thai, khong phai khang dinh)"
+    r = _dong_dat(out)
+    if r is None:
+        why = _skip_line(out, "exit %d" % code)
+        return True, "khong chay duoc (%s) — bo qua (trang thai, khong phai khang dinh)" % why
+    return True, "cross-link Vyn<->g++ trong WSL dat %s/%s (%s dong do)" % r
+
+
+def check_linux_l2_status() -> tuple:
+    """Fixture L2 Linux: vtable/RTTI/thunk Vyn xuyen bien THAT voi C++ trong WSL.
+    INFO, khong chan: thieu Vyn/WSL hay script chua chay duoc => bo qua."""
+    try:
+        code, out, secs = run("abi_l2_linux.py", timeout=300)
+    except subprocess.TimeoutExpired:
+        return True, "qua thoi gian — bo qua (trang thai, khong phai khang dinh)"
+    r = _dong_dat(out)
+    if r is None:
+        why = _skip_line(out, "exit %d" % code)
+        return True, "khong chay duoc (%s) — bo qua (trang thai, khong phai khang dinh)" % why
+    bad = re.findall(r"^\|\s*`([^`]+)`\s*\|\s*SAI", out, re.M)
+    tail = ("; SAI: " + ", ".join(bad)) if bad else ""
+    return True, "fixture L2 Linux dat %s/%s (%s dong do%s)" % (r[0], r[1], r[2], tail)
+
+
 def check_linux_std() -> tuple:
     """Do libstdc++ THAT trong WSL. Khong co WSL => bo qua (khong phai khang dinh sai):
     may khong co Linux thi khong kiem duoc, giong cach 'toolchain' xu su."""
@@ -515,11 +575,26 @@ def main() -> int:
     ok3, note3 = check_lifetime_status()
     print("  %-12s %-6s %-50s %s" % ("life", "INFO", "vong doi phan tu cua Vyn (khong chan)", note3))
 
+    ok4, note4 = check_linux_vyn_status()
+    print("  %-12s %-6s %-50s %s" % ("linux_vyn", "INFO",
+          "cong Linux: symbol Itanium + IR x64 cua Vyn (khong chan)", note4))
+
+    ok5, note5 = check_linux_xlink_status()
+    print("  %-12s %-6s %-50s %s" % ("linux_xlink", "INFO",
+          "cross-link that Vyn<->g++ trong WSL (khong chan)", note5))
+
+    ok6, note6 = check_linux_l2_status()
+    print("  %-12s %-6s %-50s %s" % ("linux_l2", "INFO",
+          "fixture L2: vtable/RTTI/thunk Vyn<->C++ trong WSL (khong chan)", note6))
+
     failed = [r for r in results if r[1] is False]
     payload = {"fingerprint": fp,
                "claims": [{"id": c, "ok": o, "note": n} for c, o, n in results],
                "vyn": note2,
-               "element_lifetime": note3}
+               "element_lifetime": note3,
+               "linux_vyn": note4,
+               "linux_xlink": note5,
+               "linux_l2": note6}
     (ROOT / "verify.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
                                       encoding="utf-8")
     print()

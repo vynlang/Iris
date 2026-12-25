@@ -10,7 +10,7 @@
 
 | Tầng | Là gì | Ví dụ đã chốt | Ví dụ còn mở |
 |---|---|---|---|
-| **Bit** | bố cục, phân loại tham số, mangling, vtable | `string_view`/`span`/`vector<T>`/`unique_ptr` cùng bit STL; bảng Itanium §2.5 | `optional`/`variant` ở biên; `function`; mangling template (G9); `#pragma pack` (G10) |
+| **Bit** | bố cục, phân loại tham số, mangling, vtable | **Vyn 0.7.0 đo xong 8 kiểu `std/` + `rt.__vyn_file`** ([stdlib/STD8-ABI.md](stdlib/STD8-ABI.md)): layout Win64 = Linux; `slice<T>` ↔ `std::span<T>` khớp layout (by-value chỉ Linux); `unique_ptr<T>` khớp layout 8 B nhưng không by-value; `string`/`vector<T>` 32 B 4 trường **không** bitcast; bảng Itanium §2.5 | by-value aggregate ngoài `slice` (G4/A6); `optional`/`expected` thunk; `variant` ở biên; `function`; mangling template (G9); `#pragma pack` (G10) |
 | **Ngữ nghĩa** | ai giải phóng, khi nào, bằng hook nào | `unique_ptr<T>` = `operator delete`; `rc_ptr` một khối | drop glue `vector<T>` không trivial (V2); move ctor; `weak` |
 | **Chính sách biên** | thứ không nằm trong kiểu nhưng quyết định kiểu có dùng được không | `extern "C"` = C ABI (D4); `unverified` ≠ `unsafe` | exception qua biên; RTTI (D3); thread/TLS |
 
@@ -23,17 +23,17 @@ Ví dụ: nếu chọn "C++ không được ném xuyên khung Vyn" thì mọi h�
 
 | Kiểu | Câu hỏi phải trả lời | Trạng thái | Đo được ngay? | Chặn bởi |
 |---|---|---|---|---|
-| `optional<T>` / `expected<T,E>` ở biên | Có bitcast sang `std::optional`/`std::expected` không, hay chỉ chuyển bằng hàm? Cách mã hoá "rỗng" là của ai? | 🟡 **đo xong**: hai STL khớp từng byte; đề nghị bitcast **có điều kiện** ([EXPECTED-ABI.md](EXPECTED-ABI.md)) | **có** — `sizeof`/offset/tag của cả hai nền | O6 — nay có số đo thay cho suy đoán |
+| `optional<T>` / `expected<T,E>` ở biên | Có bitcast sang `std::optional`/`std::expected` không, hay chỉ chuyển bằng hàm? Cách mã hoá "rỗng" là của ai? | 🟢 **đo xong Vyn 0.7.0** ([STD8-ABI.md](stdlib/STD8-ABI.md) §2/§4): Vyn `{bool@0, T, …}` — `optional<int>` 8/4, `optional<i64>` 16/8, `expected<int,int>` **12/4**, `expected<i64,int>` 24/8; C++ `{payload@0, tag@4/8}` — 8/4 và 16/8. **Không bitcast** (tag ngược chỗ, expected không union, calling convention lệch); thunk nếu buộc qua biên. Hai STL C++ vẫn khớp nhau từng byte ([EXPECTED-ABI.md](EXPECTED-ABI.md)) | **có** — `sizeof`/offset/tag của cả hai nền | chờ G4 cho thunk |
 | `unique_ptr<T[]>` | Cùng 1 từ nhưng deleter là `delete[]`; có dùng chung bố cục `unique_ptr<T>` không? | ✅ **đo xong** ([WIDE-TYPES.md](WIDE-TYPES.md), `wide_types` 10/10): `unique_ptr<S>` = `unique_ptr<S[]>` ở **4/4** môi trường (8 B x64 / 4 B x86); deleter **rỗng** tốn **0 B**, deleter **có trạng thái** (`void(*)(void*)`) tốn **1 từ** ⇒ `delete` vs `delete[]` là **tham số kiểu** | **có** | — |
 | `weak` của `rc_ptr` | Counter thứ hai nằm đâu, dùng chung khối hay khối riêng? | ❌ chưa có đặc tả | **có** (bố cục), **không** (đua thật — chưa có thread) | A8 cùng lý do |
 | `function<Sig>` / callback | Cặp `{fn, env}` 2 từ có đủ cho C++ gọi không? ~~SBO 64 B (x64) / 40 B (x86) là của MSVC, không chuẩn hoá~~ (giả thiết ban đầu — **sai**, xem cột kết quả) | 🟢 **đo xong phần bit + chi phí** — class/PMF ở [windows/CLASS-LAYOUT.md](windows/CLASS-LAYOUT.md) + [linux/CLASS-LAYOUT.md](linux/CLASS-LAYOUT.md), `std::function` ở [FUNCTION-ABI.md](stdlib/FUNCTION-ABI.md): con trỏ hàm = 1 từ (đủ); **PMF không phải 1 con trỏ**, tối đa **3 từ** (MSVC x86 + kế thừa ảo = 12 B) ⇒ 2 từ **không đủ** ở mọi nền; SBO thật **48/32/16 B**; `std::function` 64/40/32 B ⇒ **không bitcast được**. **Đã quyết: PMF đi vào hợp đồng 7.x** (§0A). **Đã đo độ phổ biến thật** trên mã nguồn 15 dự án C++ lớn ([stdlib/STD-FUNCTION-USAGE.md](stdlib/STD-FUNCTION-USAGE.md)): `std::function` ở chữ ký **API công khai 9/15 dự án** (328 lần) nhưng chỉ **2.1%** (23/1080) nằm trên **ranh giới DLL/plugin/shared library**, ở **3/15** dự án ⇒ **quyết định: giữ tên `func<>`**, `std::function` là kiểu **ngoại lai** tên riêng dùng qua `import cpp <functional>`; kiểu `func<>` của Vyn **TẠM HOÃN** (không triển khai) — xem [FUNCTION-ABI.md](stdlib/FUNCTION-ABI.md) §4A | **có** (`theory/callable_layout.py` + `theory/pmf_cost.py` + `theory/std_function_*.py`) | còn chốt **bố cục** `fn` (2 hay 3 từ, xem `CLASS-LAYOUT.md` §5) và env |
 | `variant<A,B>` | Index do ai mã hoá; `visit` qua biên thế nào | 🟡 **đo xong bố cục**: `payload` @0, index **1 byte ngay sau payload** (không căn chỉnh), `0xff` = valueless; MSVC và libstdc++ giống nhau. `visit` chưa đặc tả | **có** — `sizeof`/offset/index của cả hai nền (`theory/variant_layout.py`) | — |
 | `pair`/`tuple` | `pair` trivial đã chốt; `tuple` chưa | 🟢 **`tuple` đo xong** ([TUPLE-LAYOUT.md](TUPLE-LAYOUT.md)): **đảo ngược** thứ tự khai báo (`<char,double>` → `T0@8 T1@0`), **không** tối ưu (`<char,double,char>` = 24 B); MSVC x64/x86 = Itanium x64/x86 **8/8 từng byte** | **có** — `theory/h7_tuple_layout.py` | — |
-| `rt.__vyn_file` | 7 kiểu chạm ABI của Olympia (§2.3) nhưng Iris chưa mô tả | ❌ chưa có đặc tả | **có**? | Olympia mở ABI |
-| `hash_map` / `hash_set` | S2 chốt "thuần Vyn, **không** interop"; Olympia lại xếp vào 7 kiểu chạm ABI | ⚠️ hai câu phải gặp nhau | **có** | Olympia |
+| `rt.__vyn_file` | 7 kiểu chạm ABI của Olympia (§2.3) | 🟡 **đo xong layout 0.7.0** ([STD8-ABI.md](stdlib/STD8-ABI.md) §2): `std/rt.vyn:503` `{i64@0 handle}` = `FILE*`, **8/8** cả 2 nền; `__vyn_file_open_read/close/read` nhận `i64`; **không export**; `lib/vynrt.c:194` `{void* handle}`; giữ nguyên, không bitcast/thunk | **có** (layout) — còn xuất/nhập kiểu ở biên | **Olympia** mở ABI export |
+| `hash_map` / `hash_set` | S2 chốt "thuần Vyn, **không** interop"; Olympia lại xếp vào 7 kiểu chạm ABI | 🟡 **đo xong layout 0.7.0** ([STD8-ABI.md](stdlib/STD8-ABI.md) §2): `hash_map<K,V>` **48/8** `{keys,vals,states,cap,count,Arena}`, `hash_set<T>` **40/8** `{keys,states,cap,count,Arena}`; **vẫn không hứa interop** với `unordered_map`/`unordered_set` (khác hẳn khối 64 B); giữ tên riêng | **có** (layout) | Olympia (chính sách) |
 | `Map`/`Deque` thuần Vyn | Đã chốt **không** hứa interop (S2) | ✅ | — | — |
 | `arc_ptr<T>` | 8+8, `acq_rel` | ⚪ A8, ba điều kiện | chỉ bố cục | thread + TSan |
-| thunk `string` cho libstdc++/libc++ | Hình dạng thunk: đổi `cap` ở đâu, ai gọi | ⚪ S11 — *tính chất* đã đo, *thunk* chưa thiết kế | **có** (đọc `cap` của libstdc++) | có đường gọi C++ thật |
+| thunk `string` cho libstdc++/libc++ | Hình dạng thunk: đổi `cap` ở đâu, ai gọi | ⚪ **0.7.0 không còn áp**: `string` Vyn là 32 B `{ptr,len,cap,Arena}` (không SSO) ≠ `std::string` MSVC/libstdc++ (32, SSO) lẫn libc++ (24) ⇒ **không bitcast**, nên không có "thunk `cap`". S11 (một đặc tả + thunk) **mâu thuẫn** với thực tế 0.7.0 — **quyết định mở của dự án/Olympia** ([STD8-ABI.md](stdlib/STD8-ABI.md) §0) | chưa cần | chờ quyết định S11 |
 
 ## 2. Cơ chế ở biên — chưa có đặc tả, và đắt nếu sai
 
@@ -114,7 +114,7 @@ A1+A2 vẫn là **đường găng** của mọi thứ khác; bốn việc trên 
 |---|---|
 | `arc_ptr` | Chưa có `spawn` ⇒ đặc tả không thể phản chứng (A8, ba điều kiện) |
 | Thread/mutex/TLS | Olympia §6.4: chưa có thiết kế đa luồng; mọi bố cục sẽ đổi |
-| `hash_map`/`hash_set` interop | S2 chốt không hứa; Olympia sẽ mở lại |
+| `hash_map`/`hash_set` interop | S2 chốt không hứa; 0.7.0 đã đo layout (48/40) nhưng vẫn **không** hứa interop; Olympia sẽ mở lại nếu muốn ([STD8-ABI.md](stdlib/STD8-ABI.md) §0) |
 | `std::pmr`, allocator-bearing | S6d đã cấm qua biên — quyết định đúng, không cần mở |
 | **`func<Sig>` / cặp `{fn, env}` của Vyn** | Đường `import cpp <functional>` đã dùng được kiểu C++ nguyên bản (đo: 9/15 dự án dùng nó ở API công khai). Làm kiểu riêng bây giờ là: (a) hai cách làm một việc, (b) sinh hàm chuyển khi **chưa** chốt ai gọi deleter của `env` (V2), (c) hứa trước khi biết hứa gì. **Mở lại theo ba điều kiện đo được** ở [FUNCTION-ABI.md](stdlib/FUNCTION-ABI.md) §4A.3 |
 | `Map`/`Deque` | Thuần Vyn, không hứa ABI; làm sau V2 |

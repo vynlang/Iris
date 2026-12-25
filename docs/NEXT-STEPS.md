@@ -7,9 +7,11 @@
 > giữ **thứ tự** — thứ dễ sai nhất và cũng không có ở đâu khác, vì mỗi handoff chỉ biết
 > phần của mình.
 >
-> Đo trên: Vyn 0.6.0 (`dec8e07`), `vyn-stage0.exe`, `clang++ 21.1.6`, `cl.exe 19.51.36248`,
-> x64 + x86. Trạng thái của hai chuỗi V và A **không** phải điều trang này tự khai: chúng
-> được `python verify.py` in ra ở hai dòng INFO `vyn` và `life`, và
+> Đo trên: Vyn 0.7.0 (tag `3cb3c78`; `main` `106d8d2` chỉ khác `selfhost/I_NOTES.md`), stage 1
+> build từ nguồn 0.7.0 (`vyn 0.7.0 (106d8d24d9d1)`, SHA `AA9A7F75…`, `BOOTSTRAP PASS`; seed
+> `vyn-stage0.exe` O4 không chứa O6a/O6b), `clang++ 21.1.6`, `cl.exe 19.51.36248`, x64 + x86. Trạng thái của hai chuỗi V và A **không** phải điều trang này tự khai: chúng
+> được `python verify.py` in ra ở các dòng INFO `vyn`, `life`, `linux_vyn`, `linux_xlink` và
+> `linux_l2`, và
 > `theory/vyn_lifetime_probe.py` in `CHG` cho từng lỗ hổng vừa được vá. Khi những dòng đó
 > đổi, trang này phải đổi theo — đó là lý do chúng không phải khẳng định chặn.
 
@@ -97,11 +99,27 @@ fixture **một** lần thay vì hai.
 | **A4** | đa kế thừa đa hình: vptr phụ + adjustor thunk (G6) | [ABI-MAP.md](ABI-MAP.md) §2.2 | 🔴 |
 | **A5** | **hai backend mangler, chọn theo target, không theo host** (D-S1): Itanium `_Z<len><ten><ma>` + substitution | [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §4A, §5 | 🔴 |
 | **A6** | **phân loại aggregate riêng cho Itanium** (x64: ≤16 B trong thanh ghi, `i24`/`i40`/`<2 x float>`/`coerce`; x86: **luôn** `sret`) | [HANDOFF-G2-G4.md](HANDOFF-G2-G4.md) §5.7, [linux/TYPE-MAP.md](linux/TYPE-MAP.md) | 🔴 |
-| **A7** | **`_ZTI`/`_ZTS`** + vtable hai slot đầu + **hai** slot dtor (D1/D2 & D0) + bảng phụ `_ZThn16_` | [ABI-VTABLE.md](ABI-VTABLE.md) §4 | 🔴 |
+| **A7** | **`_ZTI`/`_ZTS`** + vtable hai slot đầu + **hai** slot dtor (D1/D2 & D0) + bảng phụ `_ZThn16_` | [ABI-VTABLE.md](ABI-VTABLE.md) §4 | 🟡 Linux: chạy thật 20/21 (`abi_l2_linux.py`), còn L-F4 chuỗi dtor base; Windows A3/A4 🔴 |
 | **A8** | `arc_ptr<T>` (đếm nguyên tử 8+8, `acq_rel`) — **có điều kiện**, xem dưới | [stdlib/OWNERSHIP-ABI.md](stdlib/OWNERSHIP-ABI.md) §3.4 | ⚪ chờ điều kiện |
 
 **A1+A2 phải làm cùng một đợt** — sửa một cái thì chương trình vẫn không link/chạy, nên
 không nghiệm thu riêng được; chúng chia sẻ đúng một hàm phân loại aggregate.
+
+**Đo lại trên 0.7.0 (2026-12-24):** `abi_fixtures.py` vẫn `0/30` — A1/A2 (Win64) và A6
+(phân loại aggregate Itanium) **chưa làm**. A5 (Itanium mangling) và A7 (vtable/RTTI/thunk
+Linux) **đã có mã thật** trên `--platform linux-x64` (`_Z5add64ll`, `_ZTV4Base`, `_ZTI4Base`,
+`_ZN4Base4areaEv` khớp clang/g++). Hai cổng Linux mới của Iris:
+- `abi_fixtures_linux.py`: symbol Itanium **30/30** đúng, nhưng chữ ký IR **0/30** (A6 chưa —
+  struct vẫn `%struct.U*`, không `coerce`/`byval`/`sret`);
+- `abi_crosslink_linux.py` (link + chạy thật trong WSL với g++): **28/30**, chỉ `U24` (24 B)
+  sai thật (`take_U24` trả rác, `make_U24.a` = 0) — 13/15 hình dạng còn lại chạy đúng nhờ
+  LLVM backend tự hạ `%struct.*` ≤16 B.
+- `abi_l2_linux.py` (fixture L2 thật, Vyn↔g++ trong WSL): **20/21** — 9/9 lời gọi ảo hai
+  chiều đúng (C++ gọi Vyn `VA`/`VD`/`VC` qua thunk `VB*`; Vyn gọi C++ `CppDerived` qua
+  `CppBase*`), `_ZTV`/`_ZTI`/`_ZTS`/`_ZThn16_` + slot D2/D0 đúng; **1 SAI: `dtor_base`** —
+  `~DB` của Vyn không gọi `~DA` (L-F4). A7 **chạy qua biên thật**, chưa trọn 21/21.
+- Chi tiết cho đội `ivyc` (kỳ vọng/thực tế, `file:dòng`, lệnh đo, đề xuất):
+  [linux/FINDINGS-v0.7.0.md](linux/FINDINGS-v0.7.0.md).
 
 **A1+A2 đóng ⇒ L0 và L1 mở trên Windows.** A3+A4 đóng ⇒ L2 trên Windows. L3 (RTTI) là
 **quyết định D3 của dự án chính**, không phải việc của đội — và A3 đóng thì L2 **không cần**
@@ -160,6 +178,18 @@ Khi in `30/30 dong dat` thì A1+A2 xong. Script thoát mã 1 khi còn dòng đ�
 chốt xong — không cần làm gì thêm
 ([STRING-VEC-ABI.md](stdlib/STRING-VEC-ABI.md) S1–S14, [OWNERSHIP-ABI.md](stdlib/OWNERSHIP-ABI.md) O1–O10).
 
+> **Cập nhật 0.7.0 (2026-12-25, `theory/std8_layout.py` 123/123):** 8 kiểu `std/` + `rt.__vyn_file`
+> đã **đo xong** trên stage 1 ([stdlib/STD8-ABI.md](stdlib/STD8-ABI.md), finding
+> [stdlib/FINDINGS-v0.7.0.md](stdlib/FINDINGS-v0.7.0.md)). Thực tế 0.7.0 khác đề xuất ở trên:
+> `string` 32 B `{ptr,len,cap,Arena}` (không SSO), `vector<T>` 32 B 4 trường, `slice<T>` 16 B
+> `{ptr,len}` (thay `string_view`/`span<T>`), `unique_ptr<T>` 8 B chỉ khớp **layout** (không
+> by-value), `optional`/`expected` `{bool@0,…}` (không bitcast), `hash_map` 48 B / `hash_set` 40 B,
+> `rt.__vyn_file` 8 B `{uint64 handle}` = `FILE*`. **Quyết định:** giữ tên hiện có (tên **không**
+> hứa bitcast); không bitcast `string`/`vector<T>`/`optional`/`expected`; `slice↔span` chỉ by-value
+> Linux; by-value aggregate ngoài `slice` **chờ G4/A6**. **S11 mở** (mâu thuẫn 0.7.0). Hai bug mới:
+> **S-F1 (P0)** `sizeof` sai theo thứ tự `import` khi struct chứa `Arena`; **S-F2 (P1)** `slice<T>`
+> instantiate hỏng mangling. Bảng dưới đây giữ nguyên làm **kế hoạch triển khai**, đọc kèm STD8-ABI.
+
 ### 4.1 Còn kiểu nào phải triển khai
 
 Bảng này trả lời câu "viết gì tiếp", không phải "đặc tả gì tiếp". Cột **chặn** là thứ phải xong
@@ -167,24 +197,26 @@ Bảng này trả lời câu "viết gì tiếp", không phải "đặc tả gì
 
 | Kiểu | Đặc tả | Chặn | Ghi chú |
 |---|---|---|---|
-| `string_view`, `span<T>`/`slice<T>`, `optional<T>` (`T` trivial), `pair` | ✅ chốt | — | Chỉ là bố cục + method, **không cấp phát**. Làm ngay được, không cần V hay A |
-| `unique_ptr<T>`, `unique_ptr<T,D>` | ✅ chốt (O1–O10) | **V2** | Drop glue phải gọi `operator delete`; `delete` chỉ có trong `unsafe` (§3 O7) |
+| `string_view`, `span<T>`/`slice<T>`, `optional<T>` (`T` trivial), `pair` | ✅ chốt (**0.7.0:** `slice<T>` thay `string_view`/`span`, đo layout 16 B nhưng S-F2 hỏng instantiate; `optional` bố cục Vyn `{bool@0}`) | — | Chỉ là bố cục + method, **không cấp phát**. Làm ngay được, không cần V hay A |
+| `unique_ptr<T>`, `unique_ptr<T,D>` | ✅ chốt (O1–O10); **0.7.0:** `unique_ptr<T>` 8 B chỉ khớp layout, **không** by-value | **V2** | Drop glue phải gọi `operator delete`; `delete` chỉ có trong `unsafe` (§3 O7). C++ truyền hidden ref/`sret`, Vyn raw ptr/`%rax` — thunk nếu buộc |
 | `rc_ptr<T>` | ✅ chốt (O4/O5) | **V2** | Drop glue giảm counter rồi giải phóng khối; **không** cần thread, chỉ `arc_ptr` mới cần |
-| `string` | ✅ chốt (S1–S14) | **V2** | Bitcast trên Windows; Linux cần thunk `cap` (S11). Thunk chỉ viết khi có đường gọi C++ |
-| `vector<T>` (`T` trivial) | ✅ chốt | **V2** | Giải phóng buffer trong drop glue |
+| `string` | ✅ chốt (S1–S14); **0.7.0:** 32 B `{ptr,len,cap,Arena}` (không SSO), **không bitcast**; S11 mở | **V2** | Hết "bitcast trên Windows + thunk `cap` Linux" — thực tế 0.7.0 khác STL cả hai nền |
+| `vector<T>` (`T` trivial) | ✅ chốt; **0.7.0:** 32 B 4 trường `{ptr,len,cap,Arena}`, **không bitcast** | **V2** | Giải phóng buffer trong drop glue |
 | `vector<T>` (`T` không trivial) | ✅ chốt (S1) | **V2+V3+V4** | Cần gọi dtor phần tử + move ctor |
-| `Map`, `HashMap`, `HashSet`, `Deque` | ✅ chốt "**không** interop" (§S2) | **V2** (node) | Thuần Vyn, không hứa ABI; làm song song được |
+| `Map`, `HashMap`, `HashSet`, `Deque` | ✅ chốt "**không** interop" (§S2); **0.7.0:** `hash_map` 48 B, `hash_set` 40 B (đo layout, vẫn không hứa interop) | **V2** (node) | Thuần Vyn, không hứa ABI; làm song song được |
 | `arc_ptr<T>` | ⚪ A8, có điều kiện | thread + TSan | Không viết trước (NEXT-STEPS §3) |
-| `rt.__vyn_file` | ❌ **chưa có đặc tả** | quyết định | Nằm trong 7 kiểu chạm ABI của Olympia (§2.3) nhưng Iris chưa mô tả |
-| `optional<T>`/`expected<T,E>` **ở biên** | 🟡 đo xong bố cục, chờ fixture | O6 + fixture 30/30 | Hai STL khớp từng byte khi `T`/`E` trivial; bitcast có điều kiện ([EXPECTED-ABI.md](EXPECTED-ABI.md)); non-trivial thì chuyển bằng hàm |
+| `rt.__vyn_file` | 🟡 **đo xong layout 0.7.0** ([STD8-ABI.md](stdlib/STD8-ABI.md) §2): 8 B `{uint64 handle}` = `FILE*`, `std/rt.vyn:503`, **không export** | quyết định export (Olympia) | Nằm trong 7 kiểu chạm ABI của Olympia (§2.3); Iris không bitcast/thunk, giữ nguyên |
+| `optional<T>`/`expected<T,E>` **ở biên** | 🟡 đo xong **cả 2 nền**, lệch 0.7.0: `optional<int>` 8/4 `{i1@0,i32@4}`, `expected<int,int>` 12/4 | O6 + fixture 30/30 | Vyn bố cục `{bool@0, T, …}` ≠ C++ `{payload@0, tag}` ⇒ **không bitcast**; thunk nếu buộc; non-trivial thì chuyển bằng hàm (`EXPECTED-ABI.md` banner) |
 | `unique_ptr<T[]>`, `weak` của `rc_ptr` | ❌ chưa có đặc tả | quyết định | Cùng bố cục 1 từ nhưng deleter/ngữ nghĩa khác — đừng suy ra từ `unique_ptr<T>` |
 | `fn` (con trỏ hàm + PMF) ở biên, `function<Sig>` — tài liệu **tách theo nền tảng** (`CLASS-LAYOUT.md`) và **theo loại** (`stdlib/FUNCTION-ABI.md` = STL) | 🟢 **PMF đã quyết đi vào hợp đồng 7.x**; `function<Sig>` **không** bitcast được; kiểu `func<Sig>` của Vyn **TẠM HOÃN** (dùng `import cpp <functional>`, xem [FUNCTION-ABI.md](stdlib/FUNCTION-ABI.md) §4A) | chốt bố cục `fn` (2 hay 3 từ) + env | `fn` = 1 từ, đã cross-link ba nền; PMF **không phải 1 con trỏ**, tối đa **3 từ** (MSVC x86 + kế thừa ảo); `std::function` 64/40/32 B, SBO thật 48/32/16 B ([windows/CLASS-LAYOUT.md](windows/CLASS-LAYOUT.md) §5 / [linux/CLASS-LAYOUT.md](linux/CLASS-LAYOUT.md) §5) |
 
-Ba dòng `❌` là **lỗ đặc tả**, không phải lỗi triển khai: chúng chưa có số đo nên chưa được phép
-viết thành hợp đồng. `hash_set` và `rt.__vyn_file` nằm trong danh sách 7 kiểu của Olympia
+Dòng `❌` còn lại là **lỗ đặc tả** (`unique_ptr<T[]>`, `weak`), không phải lỗi triển khai: chúng
+chưa có số đo nên chưa được phép viết thành hợp đồng. `hash_set` và `rt.__vyn_file` nằm trong
+danh sách 7 kiểu của Olympia
 (§2.3: `vector`, `string`, `hash_map`, `hash_set`, `slice`, `unique_ptr`, `optional`/`expected`,
-`rt.__vyn_file`) — Iris đã phủ `vector`, `string`, `slice` (`span`), `unique_ptr`; còn lại là
-việc của một đợt sau, khi Olympia mở ABI.
+`rt.__vyn_file`) — **0.7.0 đã đo layout cả 8** bằng `theory/std8_layout.py` (123/123;
+[STD8-ABI.md](stdlib/STD8-ABI.md)); còn lại là **quyết định chính sách của Olympia** (export
+`rt.__vyn_file`, interop `hash_map`/`hash_set`, S11), không còn là việc đo của Iris.
 
 ### 4A. Kiểu nào tiếp theo — trả lời bằng số, không bằng cảm giác
 
@@ -192,9 +224,18 @@ Sau `std::function` (quyết định: tạm hoãn, `import cpp` là đường ch
 [stdlib/FUNCTION-ABI.md](stdlib/FUNCTION-ABI.md) §4A), bảng trên còn 11 kiểu. Chọn theo **cái gì
 mở khoá nhiều nhất**, không theo cái gì dễ nhất:
 
+> **Cập nhật 0.7.0:** đợt đo `theory/std8_layout.py` (123/123) đã trả lời phần **layout** của
+> 8 kiểu `std/` + `rt.__vyn_file` ([STD8-ABI.md](stdlib/STD8-ABI.md)). Câu "còn 11 kiểu" giờ là
+> **còn quyết định + calling convention**, không còn là "chưa đo". Cụ thể: `optional`/`expected`
+> Vyn **không** khớp C++ từng byte như dự đoán cũ (tag ở đầu, expected 12/4 vs 8/4) ⇒ không
+> bitcast; by-value aggregate **vẫn chặn chung** ở **G4/A6** (cả 2 nền: Vyn phát `%struct.*` trần,
+> C++ có hidden ref/`sret`/eightbyte) — trừ `slice<T>` ↔ `std::span<T>` trên Linux. `rt.__vyn_file`
+> 8 B đã đo, chỉ chờ Olympia quyết export. **S-F1 (P0)** `sizeof` chứa `Arena` và **S-F2 (P1)**
+> `slice<T>` mangling là hai bug mới của 0.7.0 ([FINDINGS-v0.7.0.md](stdlib/FINDINGS-v0.7.0.md)).
+
 | Ứng viên | Cần gì | Mở khoá bao nhiêu | Rủi ro nếu đo lại thấy khác |
 |---|---|---|---|
-| **`optional`/`expected` ở biên** | mô hình trả-về **đúng cho struct by-value** (§4A.1), rồi fixture **30/30** hai nền | **7 kiểu**: 4 kiểu còn bị chặn bởi V2 + `rt.__vyn_file` + `hash_map` của Olympia đều là *struct trả về by-value*. Đây là **chỗ tắc chung** | thấp — bố cục đã đo khớp từng byte hai nền |
+| **`optional`/`expected` ở biên** | mô hình trả-về **đúng cho struct by-value** (§4A.1), rồi fixture **30/30** hai nền | **7 kiểu**: 4 kiểu còn bị chặn bởi V2 + `rt.__vyn_file` + `hash_map` của Olympia đều là *struct trả về by-value*. Đây là **chỗ tắc chung** | **đã đo 0.7.0: lệch** (tag ở đầu; `expected<int,int>` 12/4) ⇒ không bitcast, thunk — rủi ro đã thành sự thật |
 | `unique_ptr<T[]>`, `weak` | chỉ đặc tả bố cục | 2 kiểu, không chặn ai | trung bình — deleter khác `<T>` |
 | `fn` 2 hay 3 từ | một quyết định | không chặn kiểu nào; đụng mọi con trỏ hàm | — |
 
@@ -224,6 +265,18 @@ Vì vậy thứ tự đề nghị, theo luận cứ đo được (không theo đ
 **Phản chứng:** nếu (1) xong mà fixture vẫn `SAI`, thì giả thiết "G1/G2 là chặn" sai và phải đọc
 lại IR — script đã in đủ symbol/tham số/trả về cho từng dòng để tự phá.
 
+**Đo 0.7.0 bổ sung cho (2)–(3):** `theory/std8_layout.py` (123/123, Win64 = Linux) xác nhận
+chặn thật của by-value **không only G2** mà là **G4/A6** trên **cả hai nền**: IR Vyn phát tham số
+và trả về `%struct.*` trần, không `byval`/`sret`/`coerce`/`inalloca`; backend lower từng trường
+vào thanh ghi (Win64 `rcx,rdx,r8,r9`; SysV `rdi,rsi,rdx,rcx,r8,r9`), còn C ABI phân loại
+aggregate (MS x64 ≤8 B = 1 reg, >8 B = hidden ptr; SysV ≤16 B = eightbyte) — xem
+[STD8-ABI.md](stdlib/STD8-ABI.md) §4. Trên Linux điều này đã lộ ra thật với `U24` (L-F2,
+[linux/FINDINGS-v0.7.0.md](linux/FINDINGS-v0.7.0.md)); trên Win64 `abi_fixtures.py` vẫn `0/30`
+(thiếu `?A`/`?U` + callconv). Vì vậy thứ tự (1) G1+G2 → (2) vẫn đúng, nhưng (2) phải gồm **cả
+G4/A6** (phân loại aggregate hai nền), không chỉ symbol. Thêm hai bug P0/P1 của 0.7.0 ảnh hưởng
+bước này: **S-F1** (`sizeof` chứa `Arena` sai theo thứ tự `import`) và **S-F2** (`slice<T>`
+instantiate hỏng mangling) — [FINDINGS-v0.7.0.md](stdlib/FINDINGS-v0.7.0.md).
+
 Toàn bộ câu hỏi "còn phải **quyết định** gì" (khác với "còn phải **code** gì") nằm ở
 **[DESIGN-BACKLOG.md](DESIGN-BACKLOG.md)** — 11 kiểu thiếu đặc tả, 11 cơ chế ở biên chưa chốt, và
 thứ tự đề nghị. Bảng dưới đây chỉ là phần **viết được ngay** của danh sách đó.
@@ -237,7 +290,7 @@ bitcast nhất trong bảng, nhưng cái thiếu là ngữ nghĩa node/allocator
 | Bước | Nội dung | Điều kiện vào | Kết quả hôm nay |
 |---|---|---|---|
 | **M0** | protocol v0: T0/T1/T5–T8, **không** có Vyn | ✅ xong | [ABI-CALL-COST.md](ABI-CALL-COST.md) §6 |
-| **M1** | protocol v1: thêm **T2** (Vyn→C++) và **T4** (struct by-value) | **A1+A2** xong | 🚧 chờ |
+| **M1** | protocol v1: thêm **T2** (Vyn→C++) và **T4** (struct by-value) | **A1+A2** xong | 🟡 đo một phần trên 0.7.0 (`theory/call_cost_m1.py`, scalar): Linux T2/T3/T4/T3c/T5c + Windows T4/T3c/T5 chạy đúng 31/31, checksum 65537; T2/T3 Windows chặn bởi A1/A2; `Pair` chưa; **A2/A4 chưa đạt ⇒ chưa được nói "rẻ hơn"** — [ABI-CALL-COST.md](ABI-CALL-COST.md) §10 |
 | **M2** | protocol v2: T1/T3 gọi ảo | **A3+A4** xong (L2) | 🚧 chờ |
 
 M0 đã trả lời được một nửa câu hỏi, và câu trả lời đó là ngưỡng cho Vyn:
@@ -255,7 +308,7 @@ duy nhất có thể **bác bỏ** phát biểu trung tâm của Iris.
 |---|---|---|
 | **D3** — RTTI/L3 có mở trong 7.x không | **dự án chính**, không phải đội | ⏳ chờ |
 | Máy có MSVC + clang | đội chạy `verify.py` | cần cho `crosslink`/`stl_parity` |
-| Ảnh chụp cây mới hơn | Iris | mọi số liệu hiện từ `dec8e07`; đo lại khi cây đổi |
+| Ảnh chụp cây mới hơn | Iris | đã đo lại trên 0.7.0 (`3cb3c78`, 2026-12-24): kết quả không đổi (`0/30`, `5/5 GAP`); đo lại khi cây đổi |
 
 D3 **không** chặn bước nào đến hết A3 trên **Windows**; nó chỉ chặn L3 và M2 ở đó. Trên
 **Linux** thì khác: A7 (vtable) cần một quyết định D3 — dù chỉ là "typeinfo tối thiểu" —
@@ -263,7 +316,7 @@ vì `_ZTI` là slot 1 của `_ZTV` và không bỏ được ([ABI-VTABLE.md](ABI
 
 ## 7. Cổng tự kiểm: cái nào đỏ nghĩa là gì
 
-`python verify.py` — **13 khẳng định** (10 MSVC + 3 Linux) + 2 dòng INFO. **Không dòng INFO
+`python verify.py` — **45 khẳng định** + 5 dòng INFO. **Không dòng INFO
 nào chặn**, vì chúng đo Vyn hôm nay, không phải tuyên bố của tài liệu:
 
 | Dòng | Đỏ/`GAP` nghĩa là | Sửa ở đâu |
@@ -277,6 +330,9 @@ nào chặn**, vì chúng đo Vyn hôm nay, không phải tuyên bố của tài
 | `linux_doc` | bảng Linux trong ABI-MAP §2.5 lệch số đo | sinh lại 17 dòng từ `abi_linux.golden()` |
 | **INFO** `vyn` | `abi_fixtures.py` chưa 30/30 | chuỗi A |
 | **INFO** `life` | còn lỗ hổng vòng đời | chuỗi V |
+| **INFO** `linux_vyn` | `abi_fixtures_linux.py` chưa 30/30 (hôm nay `0/30`: symbol Itanium 30/30, IR 0/30) | cổng Linux A5/A6 |
+| **INFO** `linux_xlink` | `abi_crosslink_linux.py` chưa 30/30 (hôm nay `28/30`, chỉ `U24` hỏng) | cross-link Vyn↔g++ trong WSL |
+| **INFO** `linux_l2` | `abi_l2_linux.py` chưa 21/21 (hôm nay `20/21`, SAI `dtor_base` = L-F4) | fixture L2 vtable/RTTI/thunk Vyn↔C++ trong WSL |
 
 Quy trình nghiệm thu một khẳng định mới: [VERIFY.md](VERIFY.md) §4. Điều kiện để coi một
 kết luận là "đã chứng minh": [VERIFY.md](VERIFY.md) §6.
@@ -310,8 +366,9 @@ màu đỏ, tệ hơn không có CI. Cách bật: [VERIFY.md](VERIFY.md) §7.
 - **Đừng suy ra từ đọc spec.** Bốn giả định đã bị phép đo bác bỏ trong một đợt
   ([NONTRIVIAL-ELEM-ABI.md](stdlib/NONTRIVIAL-ELEM-ABI.md) §1); cùng một loại lỗi, bốn lần.
   Chạy compiler trước, viết tài liệu sau.
-- **Đừng nâng trạng thái Vyn lên thành khẳng định chặn.** Đó là lý do dòng `vyn` và `life`
-  là INFO: khi Vyn tiến bộ, `verify.py` phải in `CHG`, không phải đỏ.
+- **Đừng nâng trạng thái Vyn lên thành khẳng định chặn.** Đó là lý do các dòng `vyn`, `life`,
+  `linux_vyn`, `linux_xlink`, `linux_l2` là INFO: khi Vyn tiến bộ, `verify.py` phải in số mới,
+  không phải đỏ.
 - **`MIR_NOTES.md:1092` trong kho `ivyc` đã lạc hậu** — nó nói HIR builder không inject
   dtor; đọc mã hôm nay thì `record_dtor_var` **có** đăng ký biến (chỉ đăng ký theo dtor của
   chính kiểu, thiếu đệ quy field — đó là V2). Sửa dòng đó khi commit V2.
@@ -319,11 +376,19 @@ màu đỏ, tệ hơn không có CI. Cách bật: [VERIFY.md](VERIFY.md) §7.
 ## 11. Tái lập
 
     cd D:\project\vyn-iris
-    python verify.py                        # 13 khang dinh + 2 dong INFO
+    python verify.py                        # 45 khang dinh + 5 dong INFO
     python theory/vyn_lifetime_probe.py     # trang thai chuoi V (5 dong)
-    python theory/abi_fixtures.py           # cong nghiem thu chuoi A (0/30 hom nay)
+    python theory/abi_fixtures.py           # cong nghiem thu chuoi A Win64 (0/30 hom nay)
+    python theory/abi_fixtures_linux.py     # cong Linux: symbol Itanium + chu ky IR (0/30 hom nay)
+    python theory/abi_crosslink_linux.py    # cross-link that Vyn <-> g++ trong WSL (28/30 hom nay)
+    python theory/abi_l2_linux.py           # fixture L2: vtable/RTTI/thunk Vyn <-> C++ (20/21 hom nay)
+    python theory/call_cost_m1.py --platform both --runs 31 --out results_m1.json  # M1 (can IRIS_VYN 0.7.0)
     python theory/abi_linux.py              # mangling that: g++ vs clang++ (G-L1/G-L2)
     python theory/abi_linux.py --vtable     # hinh dang vtable Itanium (G-L3)
 
 Đặt `IRIS_VYN=<vyn-stage0.exe>`, `IRIS_CLANG`, `IRIS_VCVARS_X64|X86`, `IRIS_WSL_DISTRO` nếu
 đường dẫn/tên distro khác.
+
+Muốn đo hành vi 0.7.0 thì đặt `IRIS_VYN` trỏ tới **stage 1 build từ nguồn 0.7.0**
+(`powershell -NoProfile -File selfhost\build.ps1 -TempRoot <dir> -Stage1File <file>`), không
+phải seed `selfhost/bootstrap/vyn-stage0.exe` (seed O4 không chứa O6a/O6b).

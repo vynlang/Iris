@@ -1,0 +1,945 @@
+{
+ "protocol": "ABI-CALL-COST v1 (M1)",
+ "vyn": "D:\\AppData\\Local\\Temp\\opencode\\vyn070\\h95_bootstrap_20261224_114821_525_6016\\stage1\\vyn_selfhost.exe",
+ "vyn_version": "vyn 0.7.0 (106d8d24d9d1)",
+ "clang": "clang version 21.1.6",
+ "clang_compile_target": "x86_64-pc-windows-msvc (Windows) / x86_64-unknown-linux-gnu (--target, Linux)",
+ "wsl_link_driver": [
+  "Debian clang version 21.1.8 (++20251221032947+2078da43e25a-1~exp1~20251221153113.67)",
+  "g++ (Debian 12.2.0-14+deb12u1) 12.2.0",
+  "ldd (Debian GLIBC 2.36-9+deb12u14) 2.36"
+ ],
+ "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+ "host": "LAPTOP-LOB4EM4L",
+ "cpu_win": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+ "os_win": "Windows-11-10.0.26300-SP0",
+ "windows_build": "10.0.26300",
+ "loop": {
+  "N1": 100000,
+  "NK": 1024,
+  "NKREP": 64,
+  "warmup": 300000,
+  "runs_valid": 31,
+  "drop_first": 5
+ },
+ "flags": {
+  "cpp": "-O2 -fno-lto",
+  "lto": false,
+  "pgo": false,
+  "march_native": false,
+  "vyn": "0.7.0 khong co co -O; LLVMTargetMachine codegen level 2 (Default), khong co IR optimizer passes (selfhost/codegen/codegen.vyn:614); khong co thuoc tinh noinline — hàm đích nằm ở TU khác, không LTO"
+ },
+ "expected_checksum": 65537,
+ "platforms": {
+  "win": {
+   "blocked": {
+    "T2": "THAT BAI: D:\\Cpp\\Clang\\bin\\clang++.exe -O2 -fno-lto -o D:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T2.exe D:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T2_tgt.o D:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T2_caller.o D:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T2_runner.o\nclang++: error: linker command failed with exit code 1120 (use -v to see invocation)\n",
+    "T3": "THAT BAI: D:\\Cpp\\Clang\\bin\\clang++.exe -O2 -fno-lto -o D:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T3.exe D:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T3_vyn_tgt.o D:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T3_caller.o D:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T3_runner.o\nclang++: error: linker command failed with exit code 1120 (use -v to see invocation)\n"
+   },
+   "results": {
+    "T0": {
+     "treatment": "T0",
+     "path": "cpp->cpp",
+     "n1": {
+      "min_cycles": 1.92385,
+      "median_cycles": 2.08375,
+      "mad_cycles": 0.10938000000000025,
+      "ci95_cycles": [
+       2.02733,
+       2.18146
+      ],
+      "min_ns": 0.7707706392254055,
+      "median_ns": 0.8348329232975226,
+      "mad_ns": 0.04382196767860023
+     },
+     "nk": {
+      "min_cycles": 1.9434967041015625,
+      "median_cycles": 2.108489990234375,
+      "mad_cycles": 0.1013946533203125,
+      "ci95_cycles": [
+       2.053314208984375,
+       2.16607666015625
+      ],
+      "min_ns": 0.7786418883763443,
+      "median_ns": 0.8447447449506553,
+      "mad_ns": 0.04062272097810934
+     },
+     "tsc_ghz": 2.496008413,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": null,
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T0_caller.o:\tfile format coff-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tsubq\t$0x28, %rsp\n       4:      \tmovl\t$0x1, %edx\n       9:      \tcallq\t0xe <step_fn+0xe>\n       e:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      14:      \taddq\t$0x28, %rsp\n      18:      \tretq\n",
+     "target_symbol": "?cppadd@@YA_J_J0@Z",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T0_tgt.o:\tfile format coff-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <?cppadd@@YA_J_J0@Z>:\n       0:      \tleaq\t(%rcx,%rdx), %rax\n       4:      \tretq\n       5:      \tnopw\t%cs:(%rax,%rax)\n",
+     "shim_disasm": "",
+     "n1_minus_t0_min": 0.0,
+     "n1_minus_t0_median": 0.0,
+     "chain_ratio_min": 1.0,
+     "chain_ratio_median": 1.0
+    },
+    "T4": {
+     "treatment": "T4",
+     "path": "Vyn->C (extern C)",
+     "n1": {
+      "min_cycles": 1.92406,
+      "median_cycles": 2.14351,
+      "mad_cycles": 0.11603999999999992,
+      "ci95_cycles": [
+       2.08393,
+       2.2063
+      ],
+      "min_ns": 0.7708547321733189,
+      "median_ns": 0.8587751041863719,
+      "mad_ns": 0.04649022541988912
+     },
+     "nk": {
+      "min_cycles": 1.944091796875,
+      "median_cycles": 2.161773681640625,
+      "mad_cycles": 0.1119842529296875,
+      "ci95_cycles": [
+       2.1073455810546875,
+       2.2283172607421875
+      ],
+      "min_ns": 0.7788802643370916,
+      "median_ns": 0.8660922592748738,
+      "mad_ns": 0.044865332317985646
+     },
+     "tsc_ghz": 2.496008547,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": {
+      "n": 31,
+      "min": 0.2618951448504467,
+      "median": 1.027720143352534,
+      "mad": 0.05750308766498935,
+      "ci95": [
+       0.9982203445007921,
+       1.0627298733142623
+      ]
+     },
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T4_caller.o:\tfile format coff-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tsubq\t$0x28, %rsp\n       4:      \tmovq\t%rcx, 0x20(%rsp)\n       9:      \tmovq\t0x20(%rsp), %rcx\n       e:      \tmovl\t$0x1, %edx\n      13:      \tcallq\t0x18 <step_fn+0x18>\n      18:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      1e:      \taddq\t$0x28, %rsp\n      22:      \tretq\n",
+     "target_symbol": "cadd",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T4_tgt.o:\tfile format coff-x86-64\n\nDisassembly of section .text:\n\n0000000000000010 <cadd>:\n      10:      \tleaq\t(%rcx,%rdx), %rax\n      14:      \tretq\n",
+     "shim_disasm": "",
+     "n1_minus_t0_min": 0.00021000000000004349,
+     "n1_minus_t0_median": 0.05975999999999981,
+     "chain_ratio_min": 1.000306196955303,
+     "chain_ratio_median": 1.0252710193802377
+    },
+    "T3c": {
+     "treatment": "T3c",
+     "path": "C++->Vyn (extern C)",
+     "n1": {
+      "min_cycles": 1.87521,
+      "median_cycles": 2.15189,
+      "mad_cycles": 0.06824999999999992,
+      "ci95_cycles": [
+       2.08625,
+       2.27311
+      ],
+      "min_ns": 0.7512835473939162,
+      "median_ns": 0.8621325359834334,
+      "mad_ns": 0.027343658635371356
+     },
+     "nk": {
+      "min_cycles": 1.916839599609375,
+      "median_cycles": 2.18988037109375,
+      "mad_cycles": 0.0648956298828125,
+      "ci95_cycles": [
+       2.1296844482421875,
+       2.3215789794921875
+      ],
+      "min_ns": 0.7679620171499006,
+      "median_ns": 0.8773529863661234,
+      "mad_ns": 0.02599976484165614
+     },
+     "tsc_ghz": 2.49600834,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": {
+      "n": 31,
+      "min": 0.2889499504112171,
+      "median": 1.0607053528664938,
+      "mad": 0.10550037031909798,
+      "ci95": [
+       0.9548942567221292,
+       1.089870486193061
+      ]
+     },
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T3c_caller.o:\tfile format coff-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tsubq\t$0x28, %rsp\n       4:      \tmovl\t$0x1, %edx\n       9:      \tcallq\t0xe <step_fn+0xe>\n       e:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      14:      \taddq\t$0x28, %rsp\n      18:      \tretq\n",
+     "target_symbol": "cadd",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T3c_vyn_tgt.o:\tfile format coff-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <cadd>:\n       0:      \tsubq\t$0x10, %rsp\n       4:      \tmovq\t%rcx, 0x8(%rsp)\n       9:      \tmovq\t%rdx, (%rsp)\n       d:      \tmovq\t0x8(%rsp), %rax\n      12:      \taddq\t(%rsp), %rax\n      16:      \taddq\t$0x10, %rsp\n      1a:      \tretq\n      1b:      \tnopl\t(%rax,%rax)\n",
+     "shim_disasm": "",
+     "n1_minus_t0_min": -0.04864000000000002,
+     "n1_minus_t0_median": 0.06813999999999965,
+     "chain_ratio_min": 0.9862839466432177,
+     "chain_ratio_median": 1.0386012649983356
+    },
+    "T5": {
+     "treatment": "T5",
+     "path": "Rust->shim->C++",
+     "n1": {
+      "min_cycles": 1.9747,
+      "median_cycles": 2.14366,
+      "mad_cycles": 0.11556000000000033,
+      "ci95_cycles": [
+       2.08413,
+       2.27307
+      ],
+      "min_ns": 0.7911430779620285,
+      "median_ns": 0.858835149898254,
+      "mad_ns": 0.04629791567797249
+     },
+     "nk": {
+      "min_cycles": 1.90087890625,
+      "median_cycles": 2.173919677734375,
+      "mad_cycles": 0.117095947265625,
+      "ci95_cycles": [
+       2.1143035888671875,
+       2.2446441650390625
+      ],
+      "min_ns": 0.7615674222533648,
+      "median_ns": 0.8709583759988833,
+      "mad_ns": 0.046913277022639366
+     },
+     "tsc_ghz": 2.496008693,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": {
+      "n": 31,
+      "min": 0.32550911466481586,
+      "median": 1.0356600128783,
+      "mad": 0.0798530911540718,
+      "ci95": [
+       0.9736444702586354,
+       1.0647890703287088
+      ]
+     },
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(T5_caller.T5_caller.1a125052d4d89a47-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tsubq\t$0x28, %rsp\n       4:      \tmovl\t$0x1, %edx\n       9:      \tcallq\t0xe <step_fn+0xe>\n       e:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      14:      \taddq\t$0x28, %rsp\n      18:      \tretq\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(T5_caller.ds2ax0jrczacsi8xepc9m4q1n.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(panic_abort-7bee198819d30888.panic_abort.bc71c2efa37fc702-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(std-ad7efb1bc85901be.std.fc79cc53f84b73ec-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(bcryptprimitives.dll):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(bcryptprimitives.dll):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(bcryptprimitives.dll):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(bcryptprimitives.dll):\tfile format COFF-import-file\n\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(api-ms-win-core-synch-l1-2-0.dll):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(api-ms-win-core-synch-l1-2-0.dll):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(api-ms-win-core-synch-l1-2-0.dll):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(api-ms-win-core-synch-l1-2-0.dll):\tfile format COFF-import-file\n\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(api-ms-win-core-synch-l1-2-0.dll):\tfile format COFF-import-file\n\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(api-ms-win-core-synch-l1-2-0.dll):\tfile format COFF-import-file\n\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(cfg_if-17b5feb2688e8da7.cfg_if.55ca86135df43f48-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(windows_link-e554f8198c348704.windows_link.f7b8153bc91b2915-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(rustc_demangle-2b049fac4bb9f18a.rustc_demangle.a86e901d3fc4c5a7-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(std_detect-5f713681f2cbd266.std_detect.798bb13cee59ea66-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(hashbrown-d36d08601ec23735.hashbrown.b80bb9581ca00aa9-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(rustc_std_workspace_alloc-b37431f0b8bc51d4.rustc_std_workspace_alloc.53bb822297a374b8-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(unwind-c0ec228d03fbdf58.unwind.465e9ba0e16eb5d8-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(rustc_std_workspace_core-60d1e6d1166a33b4.rustc_std_workspace_core.e2def4bbdb1c8217-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(alloc-87fb57237703c7e7.alloc.61df5e49bb59a840-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(core-cf5ef8f9edb2b6bd.core.3b42104b74debb2e-cgu.0.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.000.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.001.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.002.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.003.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.004.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.005.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.006.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.007.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.008.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.009.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.010.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.011.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.012.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.013.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.014.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.015.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.016.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.017.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.018.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.019.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.020.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.021.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.022.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.023.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.024.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.025.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.026.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.027.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.028.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.029.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.030.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.031.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.032.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.033.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.034.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.035.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.036.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.037.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.038.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.039.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.040.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.041.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.042.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.043.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.044.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.045.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.046.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.047.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.048.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.049.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.050.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.051.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.052.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.053.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.054.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.055.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.056.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.057.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.058.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.059.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.060.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.061.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.062.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.063.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.064.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.065.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.066.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.067.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.068.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.069.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.070.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.071.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.072.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.073.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.074.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.075.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.076.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.077.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.078.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.079.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.080.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.081.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.082.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.083.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.084.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.085.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.086.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.087.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.088.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.089.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.090.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.091.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.092.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.093.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.094.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.095.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.096.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.097.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.098.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.099.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.100.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.101.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.102.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.103.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.104.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.105.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.106.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.107.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.108.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.109.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.110.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.111.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.112.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.113.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.114.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.115.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.116.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.117.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.118.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.119.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.120.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.121.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.122.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.123.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.124.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.125.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.126.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.127.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.128.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.129.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.130.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.131.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.132.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.133.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.134.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.135.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.136.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.137.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.138.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.139.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.140.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.141.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.142.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.143.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.144.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.145.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.146.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.147.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.148.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.149.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.150.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.151.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.152.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.153.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.154.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.155.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.156.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.157.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.158.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.159.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.160.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.161.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.162.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.163.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.164.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.165.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.166.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.167.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.168.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.169.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.170.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.171.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.172.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.173.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.174.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.175.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.176.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.177.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.178.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.179.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.180.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.181.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.182.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.183.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.184.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.185.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.186.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.187.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.188.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.189.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.190.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.191.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.192.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.193.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.194.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.195.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.196.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.197.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.198.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.199.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.200.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.201.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.202.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.203.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.204.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.205.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.206.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.207.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.208.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.209.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.210.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.211.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.212.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.213.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.214.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.215.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.216.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.217.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.218.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.219.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.220.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.221.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.222.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.223.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.224.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.225.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.226.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.227.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.228.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.229.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.230.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.231.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.232.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.233.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.234.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.235.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.236.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.237.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.238.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.239.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.240.rcgu.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-ucmpti2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-ucmpdi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-subvti3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-subvsi3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-subvdi3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-popcountti2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-popcountsi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-popcountdi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-parityti2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-paritysi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-paritydi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-negvti2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-negvsi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-negvdi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-negti2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-negsf2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-negdi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-negdf2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-mulvti3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-mulvsi3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-mulvdi3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-mulsc3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-muldc3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-int_util.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-ffsti2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-divsc3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-divdc3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-cmpti2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-cmpdi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-addvti3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-addvsi3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-addvdi3.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-absvti2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-absvsi2.o):\tfile format coff-x86-64\n\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_caller.lib(C:\\a\\rust\\rust\\build\\x86_64-pc-windows-msvc\\stage1-std\\x86_64-pc-windows-msvc\\dist\\build\\compiler_builtins-fe8801a440937ae1\\out\\d067f95df2315da6-absvdi2.o):\tfile format coff-x86-64\n",
+     "target_symbol": "?cppadd@@YA_J_J0@Z",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_tgt.o:\tfile format coff-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <?cppadd@@YA_J_J0@Z>:\n       0:      \tleaq\t(%rcx,%rdx), %rax\n       4:      \tretq\n       5:      \tnopw\t%cs:(%rax,%rax)\n",
+     "shim_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\win\\T5_shim.o:\tfile format coff-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <shim_add>:\n       0:      \tjmp\t0x5 <shim_add+0x5>\n",
+     "n1_minus_t0_min": 0.05084999999999984,
+     "n1_minus_t0_median": 0.05990999999999991,
+     "chain_ratio_min": 0.9780715872779091,
+     "chain_ratio_median": 1.0310315381163973
+    }
+   }
+  },
+  "linux": {
+   "blocked": {},
+   "results": {
+    "T0": {
+     "treatment": "T0",
+     "path": "cpp->cpp",
+     "n1": {
+      "min_cycles": 2.14236,
+      "median_cycles": 2.1436,
+      "mad_cycles": 0.000580000000000247,
+      "ci95_cycles": [
+       2.14333,
+       2.16008
+      ],
+      "min_ns": 0.8583179084460683,
+      "median_ns": 0.85881470366558,
+      "mad_ns": 0.00023237195751364456
+     },
+     "nk": {
+      "min_cycles": 2.098907470703125,
+      "median_cycles": 2.165557861328125,
+      "mad_cycles": 0.0065460205078125,
+      "ci95_cycles": [
+       2.1594085693359375,
+       2.16778564453125
+      ],
+      "min_ns": 0.8409090303570518,
+      "median_ns": 0.8676119299063167,
+      "mad_ns": 0.002622606205731387
+     },
+     "tsc_ghz": 2.495998253,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": null,
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T0_caller.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tpushq\t%rax\n       1:      \tmovl\t$0x1, %esi\n       6:      \tcallq\t0xb <step_fn+0xb>\n       b:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      11:      \tpopq\t%rcx\n      12:      \tretq\n",
+     "target_symbol": "_Z6cppaddll",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T0_tgt.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_Z6cppaddll>:\n       0:      \tleaq\t(%rdi,%rsi), %rax\n       4:      \tretq\n       5:      \tnopw\t%cs:(%rax,%rax)\n",
+     "shim_disasm": "",
+     "n1_minus_t0_min": 0.0,
+     "n1_minus_t0_median": 0.0,
+     "chain_ratio_min": 1.0,
+     "chain_ratio_median": 1.0
+    },
+    "T2": {
+     "treatment": "T2",
+     "path": "Vyn->C++",
+     "n1": {
+      "min_cycles": 2.08317,
+      "median_cycles": 2.14423,
+      "mad_cycles": 0.005790000000000184,
+      "ci95_cycles": [
+       2.14358,
+       2.20626
+      ],
+      "min_ns": 0.8346027902576926,
+      "median_ns": 0.8590659144257319,
+      "mad_ns": 0.0023197099399435445
+     },
+     "nk": {
+      "min_cycles": 2.128692626953125,
+      "median_cycles": 2.1908416748046875,
+      "mad_cycles": 0.006256103515625,
+      "ci95_cycles": [
+       2.190155029296875,
+       2.1973876953125
+      ],
+      "min_ns": 0.8528410096420626,
+      "median_ns": 0.877740450757657,
+      "mad_ns": 0.002506450001815303
+     },
+     "tsc_ghz": 2.49600172,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": {
+      "n": 31,
+      "min": 0.41283928997850833,
+      "median": 1.0141273083202,
+      "mad": 0.02822533449316511,
+      "ci95": [
+       0.9859429661825506,
+       1.0172278557043424
+      ]
+     },
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T2_caller.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tpushq\t%rax\n       1:      \tmovq\t%rdi, (%rsp)\n       5:      \tmovq\t(%rsp), %rdi\n       9:      \tmovl\t$0x1, %esi\n       e:      \tcallq\t0x13 <step_fn+0x13>\n      13:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      19:      \tpopq\t%rcx\n      1a:      \tretq\n",
+     "target_symbol": "_Z6cppaddll",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T2_tgt.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_Z6cppaddll>:\n       0:      \tleaq\t(%rdi,%rsi), %rax\n       4:      \tretq\n       5:      \tnopw\t%cs:(%rax,%rax)\n",
+     "shim_disasm": "",
+     "n1_minus_t0_min": -0.059190000000000076,
+     "n1_minus_t0_median": 0.0006299999999996864,
+     "chain_ratio_min": 1.0141907905259027,
+     "chain_ratio_median": 1.0116754273474162
+    },
+    "T3": {
+     "treatment": "T3",
+     "path": "C++->Vyn",
+     "n1": {
+      "min_cycles": 2.08485,
+      "median_cycles": 2.14508,
+      "mad_cycles": 0.0019599999999999618,
+      "ci95_cycles": [
+       2.14488,
+       2.14967
+      ],
+      "min_ns": 0.8352760832326773,
+      "median_ns": 0.8594066818335859,
+      "mad_ns": 0.0007852560726843733
+     },
+     "nk": {
+      "min_cycles": 2.1314239501953125,
+      "median_cycles": 2.19183349609375,
+      "mad_cycles": 0.00048828125,
+      "ci95_cycles": [
+       2.191680908203125,
+       2.192291259765625
+      ],
+      "min_ns": 0.853935510385621,
+      "median_ns": 0.8781380424085058,
+      "mad_ns": 0.00019562541670429802
+     },
+     "tsc_ghz": 2.496001073,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": {
+      "n": 31,
+      "min": 0.4984557511989617,
+      "median": 1.0130567488130229,
+      "mad": 0.004414080132578713,
+      "ci95": [
+       1.010188695198771,
+       1.0153308971649502
+      ]
+     },
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T3_caller.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tpushq\t%rax\n       1:      \tmovl\t$0x1, %esi\n       6:      \tcallq\t0xb <step_fn+0xb>\n       b:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      11:      \tpopq\t%rcx\n      12:      \tretq\n",
+     "target_symbol": "_Z6cppaddll",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T3_vyn_tgt.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000020 <_Z6cppaddll>:\n      20:      \tmovq\t%rdi, -0x8(%rsp)\n      25:      \tmovq\t%rsi, -0x10(%rsp)\n      2a:      \tmovq\t-0x8(%rsp), %rax\n      2f:      \taddq\t-0x10(%rsp), %rax\n      34:      \tretq\n",
+     "shim_disasm": "",
+     "n1_minus_t0_min": -0.05751000000000017,
+     "n1_minus_t0_median": 0.0014799999999999258,
+     "chain_ratio_min": 1.0154920976489232,
+     "chain_ratio_median": 1.012133425402686
+    },
+    "T4": {
+     "treatment": "T4",
+     "path": "Vyn->C (extern C)",
+     "n1": {
+      "min_cycles": 2.14297,
+      "median_cycles": 2.14359,
+      "mad_cycles": 0.000560000000000116,
+      "ci95_cycles": [
+       2.14329,
+       2.2063
+      ],
+      "min_ns": 0.8585617606334602,
+      "median_ns": 0.858810158087271,
+      "mad_ns": 0.0002243589905387557
+     },
+     "nk": {
+      "min_cycles": 2.1894378662109375,
+      "median_cycles": 2.1970062255859375,
+      "mad_cycles": 0.0069122314453125,
+      "ci95_cycles": [
+       2.1905670166015625,
+       2.254913330078125
+      ],
+      "min_ns": 0.8771786955541276,
+      "median_ns": 0.8802108910352154,
+      "mad_ns": 0.0027693236954289924
+     },
+     "tsc_ghz": 2.49599982,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": {
+      "n": 31,
+      "min": 0.3459692561255976,
+      "median": 1.0145301380221767,
+      "mad": 0.0301577663644641,
+      "ci95": [
+       1.0104471727866637,
+       1.0439799602880178
+      ]
+     },
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T4_caller.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tpushq\t%rax\n       1:      \tmovq\t%rdi, (%rsp)\n       5:      \tmovq\t(%rsp), %rdi\n       9:      \tmovl\t$0x1, %esi\n       e:      \tcallq\t0x13 <step_fn+0x13>\n      13:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      19:      \tpopq\t%rcx\n      1a:      \tretq\n",
+     "target_symbol": "cadd",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T4_tgt.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000010 <cadd>:\n      10:      \tleaq\t(%rdi,%rsi), %rax\n      14:      \tretq\n",
+     "shim_disasm": "",
+     "n1_minus_t0_min": 0.0006099999999999994,
+     "n1_minus_t0_median": -1.0000000000065512e-05,
+     "chain_ratio_min": 1.0431321517367724,
+     "chain_ratio_median": 1.0145220614140162
+    },
+    "T3c": {
+     "treatment": "T3c",
+     "path": "C++->Vyn (extern C)",
+     "n1": {
+      "min_cycles": 2.14352,
+      "median_cycles": 2.23854,
+      "mad_cycles": 0.09389000000000003,
+      "ci95_cycles": [
+       2.1454,
+       2.32156
+      ],
+      "min_ns": 0.8587829688999111,
+      "median_ns": 0.8968519198333614,
+      "mad_ns": 0.03761622609073518
+     },
+     "nk": {
+      "min_cycles": 2.12493896484375,
+      "median_cycles": 2.1869354248046875,
+      "mad_cycles": 0.01129150390625,
+      "ci95_cycles": [
+       2.186065673828125,
+       2.2502899169921875
+      ],
+      "min_ns": 0.8513386359630978,
+      "median_ns": 0.8761769878079784,
+      "mad_ns": 0.004523844539801036
+     },
+     "tsc_ghz": 2.495997333,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": {
+      "n": 31,
+      "min": 0.3451732679062232,
+      "median": 1.0126435563094103,
+      "mad": 0.029663619513445205,
+      "ci95": [
+       1.0098716196220459,
+       1.0422494399016207
+      ]
+     },
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T3c_caller.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tpushq\t%rax\n       1:      \tmovl\t$0x1, %esi\n       6:      \tcallq\t0xb <step_fn+0xb>\n       b:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      11:      \tpopq\t%rcx\n      12:      \tretq\n",
+     "target_symbol": "cadd",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T3c_vyn_tgt.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <cadd>:\n       0:      \tmovq\t%rdi, -0x8(%rsp)\n       5:      \tmovq\t%rsi, -0x10(%rsp)\n       a:      \tmovq\t-0x8(%rsp), %rax\n       f:      \taddq\t-0x10(%rsp), %rax\n      14:      \tretq\n      15:      \tnopw\t%cs:(%rax,%rax)\n      1f:      \tnop\n",
+     "shim_disasm": "",
+     "n1_minus_t0_min": 0.0011600000000000499,
+     "n1_minus_t0_median": 0.0949399999999998,
+     "chain_ratio_min": 1.0124024019657734,
+     "chain_ratio_median": 1.0098716196220459
+    },
+    "T5c": {
+     "treatment": "T5c",
+     "path": "C++->shim->C++ (proxy)",
+     "n1": {
+      "min_cycles": 2.14317,
+      "median_cycles": 2.14496,
+      "mad_cycles": 0.0016199999999999548,
+      "ci95_cycles": [
+       2.14374,
+       2.20761
+      ],
+      "min_ns": 0.8586417398892787,
+      "median_ns": 0.8593588872524847,
+      "mad_ns": 0.000649038395750497
+     },
+     "nk": {
+      "min_cycles": 2.16650390625,
+      "median_cycles": 2.17242431640625,
+      "mad_cycles": 0.0056304931640625,
+      "ci95_cycles": [
+       2.1719512939453125,
+       2.2305755615234375
+      ],
+      "min_ns": 0.867990259073904,
+      "median_ns": 0.8703622180306926,
+      "mad_ns": 0.002255806327461338
+     },
+     "tsc_ghz": 2.496000253,
+     "samples_valid": 31,
+     "samples_invalid_checksum": 0,
+     "checksums": [
+      65537
+     ],
+     "paired_chain_ratio": {
+      "n": 31,
+      "min": 0.4967622828508568,
+      "median": 1.0056961533297055,
+      "mad": 0.02680229273459922,
+      "ci95": [
+       1.001625981924149,
+       1.0324971292910934
+      ]
+     },
+     "step_calls": 1,
+     "step_has_memcpy": false,
+     "step_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T5c_caller.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <step_fn>:\n       0:      \tpushq\t%rax\n       1:      \tmovl\t$0x1, %esi\n       6:      \tcallq\t0xb <step_fn+0xb>\n       b:      \txorq\t$0x5a5a5a5a, %rax       # imm = 0x5A5A5A5A\n      11:      \tpopq\t%rcx\n      12:      \tretq\n",
+     "target_symbol": "cadd",
+     "target_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T5c_tgt.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000010 <cadd>:\n      10:      \tleaq\t(%rdi,%rsi), %rax\n      14:      \tretq\n",
+     "shim_disasm": "\nD:\\AppData\\Local\\Temp\\opencode\\iris-m1\\linux\\T5c_shim.o:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <shim_add>:\n       0:      \tjmp\t0x5 <shim_add+0x5>\n",
+     "n1_minus_t0_min": 0.0008099999999999774,
+     "n1_minus_t0_median": 0.0013600000000000279,
+     "chain_ratio_min": 1.0322055338267153,
+     "chain_ratio_median": 1.0031707557672525
+    }
+   }
+  }
+ },
+ "notes": [
+  "N1 = (tn - te)/N1; Nk = tk/(NK*NKREP) — cung cong thuc voi theory/call_cost.py (M0).",
+  "Vong rong dung i += 1024 (chi ~98 vong) nhu M0; chi phi vong <0.01 chu ky/loi goi.",
+  "T2/T3 tren Windows bi chan boi mangling Win64 (A1/A2) — ghi trong blocked.",
+  "T5 tren Linux khong do duoc (WSL khong co rustc); T5c chi la proxy C++->shim->C++.",
+  "Link Linux: clang++ 21.1.8 trong WSL (chi la trinh lien ket; moi object C/C++ do clang 21.1.6 sinh)."
+ ],
+ "treatments": {
+  "win": {
+   "T0": {
+    "path": "cpp->cpp",
+    "n1_min": 1.92385,
+    "n1_median": 2.08375,
+    "n1_mad": 0.10938000000000025,
+    "n1_ci95": [
+     2.02733,
+     2.18146
+    ],
+    "nk_min": 1.9434967041015625,
+    "nk_median": 2.108489990234375,
+    "nk_mad": 0.1013946533203125,
+    "nk_ci95": [
+     2.053314208984375,
+     2.16607666015625
+    ],
+    "n1_ns_median": 0.8348329232975226,
+    "nk_ns_median": 0.8447447449506553,
+    "n1_minus_t0_min": 0.0,
+    "chain_ratio_min": 1.0,
+    "chain_ratio_median": 1.0,
+    "paired_chain_ratio": null,
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   },
+   "T4": {
+    "path": "Vyn->C (extern C)",
+    "n1_min": 1.92406,
+    "n1_median": 2.14351,
+    "n1_mad": 0.11603999999999992,
+    "n1_ci95": [
+     2.08393,
+     2.2063
+    ],
+    "nk_min": 1.944091796875,
+    "nk_median": 2.161773681640625,
+    "nk_mad": 0.1119842529296875,
+    "nk_ci95": [
+     2.1073455810546875,
+     2.2283172607421875
+    ],
+    "n1_ns_median": 0.8587751041863719,
+    "nk_ns_median": 0.8660922592748738,
+    "n1_minus_t0_min": 0.00021000000000004349,
+    "chain_ratio_min": 1.000306196955303,
+    "chain_ratio_median": 1.0252710193802377,
+    "paired_chain_ratio": {
+     "n": 31,
+     "min": 0.2618951448504467,
+     "median": 1.027720143352534,
+     "mad": 0.05750308766498935,
+     "ci95": [
+      0.9982203445007921,
+      1.0627298733142623
+     ]
+    },
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   },
+   "T3c": {
+    "path": "C++->Vyn (extern C)",
+    "n1_min": 1.87521,
+    "n1_median": 2.15189,
+    "n1_mad": 0.06824999999999992,
+    "n1_ci95": [
+     2.08625,
+     2.27311
+    ],
+    "nk_min": 1.916839599609375,
+    "nk_median": 2.18988037109375,
+    "nk_mad": 0.0648956298828125,
+    "nk_ci95": [
+     2.1296844482421875,
+     2.3215789794921875
+    ],
+    "n1_ns_median": 0.8621325359834334,
+    "nk_ns_median": 0.8773529863661234,
+    "n1_minus_t0_min": -0.04864000000000002,
+    "chain_ratio_min": 0.9862839466432177,
+    "chain_ratio_median": 1.0386012649983356,
+    "paired_chain_ratio": {
+     "n": 31,
+     "min": 0.2889499504112171,
+     "median": 1.0607053528664938,
+     "mad": 0.10550037031909798,
+     "ci95": [
+      0.9548942567221292,
+      1.089870486193061
+     ]
+    },
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   },
+   "T5": {
+    "path": "Rust->shim->C++",
+    "n1_min": 1.9747,
+    "n1_median": 2.14366,
+    "n1_mad": 0.11556000000000033,
+    "n1_ci95": [
+     2.08413,
+     2.27307
+    ],
+    "nk_min": 1.90087890625,
+    "nk_median": 2.173919677734375,
+    "nk_mad": 0.117095947265625,
+    "nk_ci95": [
+     2.1143035888671875,
+     2.2446441650390625
+    ],
+    "n1_ns_median": 0.858835149898254,
+    "nk_ns_median": 0.8709583759988833,
+    "n1_minus_t0_min": 0.05084999999999984,
+    "chain_ratio_min": 0.9780715872779091,
+    "chain_ratio_median": 1.0310315381163973,
+    "paired_chain_ratio": {
+     "n": 31,
+     "min": 0.32550911466481586,
+     "median": 1.0356600128783,
+     "mad": 0.0798530911540718,
+     "ci95": [
+      0.9736444702586354,
+      1.0647890703287088
+     ]
+    },
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   }
+  },
+  "linux": {
+   "T0": {
+    "path": "cpp->cpp",
+    "n1_min": 2.14236,
+    "n1_median": 2.1436,
+    "n1_mad": 0.000580000000000247,
+    "n1_ci95": [
+     2.14333,
+     2.16008
+    ],
+    "nk_min": 2.098907470703125,
+    "nk_median": 2.165557861328125,
+    "nk_mad": 0.0065460205078125,
+    "nk_ci95": [
+     2.1594085693359375,
+     2.16778564453125
+    ],
+    "n1_ns_median": 0.85881470366558,
+    "nk_ns_median": 0.8676119299063167,
+    "n1_minus_t0_min": 0.0,
+    "chain_ratio_min": 1.0,
+    "chain_ratio_median": 1.0,
+    "paired_chain_ratio": null,
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   },
+   "T2": {
+    "path": "Vyn->C++",
+    "n1_min": 2.08317,
+    "n1_median": 2.14423,
+    "n1_mad": 0.005790000000000184,
+    "n1_ci95": [
+     2.14358,
+     2.20626
+    ],
+    "nk_min": 2.128692626953125,
+    "nk_median": 2.1908416748046875,
+    "nk_mad": 0.006256103515625,
+    "nk_ci95": [
+     2.190155029296875,
+     2.1973876953125
+    ],
+    "n1_ns_median": 0.8590659144257319,
+    "nk_ns_median": 0.877740450757657,
+    "n1_minus_t0_min": -0.059190000000000076,
+    "chain_ratio_min": 1.0141907905259027,
+    "chain_ratio_median": 1.0116754273474162,
+    "paired_chain_ratio": {
+     "n": 31,
+     "min": 0.41283928997850833,
+     "median": 1.0141273083202,
+     "mad": 0.02822533449316511,
+     "ci95": [
+      0.9859429661825506,
+      1.0172278557043424
+     ]
+    },
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   },
+   "T3": {
+    "path": "C++->Vyn",
+    "n1_min": 2.08485,
+    "n1_median": 2.14508,
+    "n1_mad": 0.0019599999999999618,
+    "n1_ci95": [
+     2.14488,
+     2.14967
+    ],
+    "nk_min": 2.1314239501953125,
+    "nk_median": 2.19183349609375,
+    "nk_mad": 0.00048828125,
+    "nk_ci95": [
+     2.191680908203125,
+     2.192291259765625
+    ],
+    "n1_ns_median": 0.8594066818335859,
+    "nk_ns_median": 0.8781380424085058,
+    "n1_minus_t0_min": -0.05751000000000017,
+    "chain_ratio_min": 1.0154920976489232,
+    "chain_ratio_median": 1.012133425402686,
+    "paired_chain_ratio": {
+     "n": 31,
+     "min": 0.4984557511989617,
+     "median": 1.0130567488130229,
+     "mad": 0.004414080132578713,
+     "ci95": [
+      1.010188695198771,
+      1.0153308971649502
+     ]
+    },
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   },
+   "T4": {
+    "path": "Vyn->C (extern C)",
+    "n1_min": 2.14297,
+    "n1_median": 2.14359,
+    "n1_mad": 0.000560000000000116,
+    "n1_ci95": [
+     2.14329,
+     2.2063
+    ],
+    "nk_min": 2.1894378662109375,
+    "nk_median": 2.1970062255859375,
+    "nk_mad": 0.0069122314453125,
+    "nk_ci95": [
+     2.1905670166015625,
+     2.254913330078125
+    ],
+    "n1_ns_median": 0.858810158087271,
+    "nk_ns_median": 0.8802108910352154,
+    "n1_minus_t0_min": 0.0006099999999999994,
+    "chain_ratio_min": 1.0431321517367724,
+    "chain_ratio_median": 1.0145220614140162,
+    "paired_chain_ratio": {
+     "n": 31,
+     "min": 0.3459692561255976,
+     "median": 1.0145301380221767,
+     "mad": 0.0301577663644641,
+     "ci95": [
+      1.0104471727866637,
+      1.0439799602880178
+     ]
+    },
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   },
+   "T3c": {
+    "path": "C++->Vyn (extern C)",
+    "n1_min": 2.14352,
+    "n1_median": 2.23854,
+    "n1_mad": 0.09389000000000003,
+    "n1_ci95": [
+     2.1454,
+     2.32156
+    ],
+    "nk_min": 2.12493896484375,
+    "nk_median": 2.1869354248046875,
+    "nk_mad": 0.01129150390625,
+    "nk_ci95": [
+     2.186065673828125,
+     2.2502899169921875
+    ],
+    "n1_ns_median": 0.8968519198333614,
+    "nk_ns_median": 0.8761769878079784,
+    "n1_minus_t0_min": 0.0011600000000000499,
+    "chain_ratio_min": 1.0124024019657734,
+    "chain_ratio_median": 1.0098716196220459,
+    "paired_chain_ratio": {
+     "n": 31,
+     "min": 0.3451732679062232,
+     "median": 1.0126435563094103,
+     "mad": 0.029663619513445205,
+     "ci95": [
+      1.0098716196220459,
+      1.0422494399016207
+     ]
+    },
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   },
+   "T5c": {
+    "path": "C++->shim->C++ (proxy)",
+    "n1_min": 2.14317,
+    "n1_median": 2.14496,
+    "n1_mad": 0.0016199999999999548,
+    "n1_ci95": [
+     2.14374,
+     2.20761
+    ],
+    "nk_min": 2.16650390625,
+    "nk_median": 2.17242431640625,
+    "nk_mad": 0.0056304931640625,
+    "nk_ci95": [
+     2.1719512939453125,
+     2.2305755615234375
+    ],
+    "n1_ns_median": 0.8593588872524847,
+    "nk_ns_median": 0.8703622180306926,
+    "n1_minus_t0_min": 0.0008099999999999774,
+    "chain_ratio_min": 1.0322055338267153,
+    "chain_ratio_median": 1.0031707557672525,
+    "paired_chain_ratio": {
+     "n": 31,
+     "min": 0.4967622828508568,
+     "median": 1.0056961533297055,
+     "mad": 0.02680229273459922,
+     "ci95": [
+      1.001625981924149,
+      1.0324971292910934
+     ]
+    },
+    "step_calls": 1,
+    "step_has_memcpy": false,
+    "checksums": [
+     65537
+    ],
+    "samples_invalid_checksum": 0
+   }
+  }
+ }
+}

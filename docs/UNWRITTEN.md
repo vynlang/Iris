@@ -79,8 +79,8 @@ Ghi ra để không ai nhầm "Iris thiếu sót" với "chưa ai làm":
 
 | Thứ | Ai quyết | Vì sao không phải Iris |
 |---|---|---|
-| `rt.__vyn_file` (7 kiểu chạm ABI của Olympia) | Olympia | Iris không biết kiểu đó **là gì**; mô tả ABI một kiểu chưa định nghĩa là đoán |
-| `hash_map`/`hash_set` interop | Olympia (S2 chốt không hứa) | Đã chốt là **không** ABI |
+| `rt.__vyn_file` (7 kiểu chạm ABI của Olympia) | Olympia | **Đã đo xong layout 0.7.0** ([stdlib/STD8-ABI.md](stdlib/STD8-ABI.md) §2, [stdlib/FINDINGS-v0.7.0.md](stdlib/FINDINGS-v0.7.0.md)): `std/rt.vyn:503` `{uint64 handle}` = `FILE*`, **8 B/8 B** cả 2 nền, **không export**, `__vyn_file_open_read/close/read` nhận `i64` (khớp `lib/vynrt.c:194` `{void* handle}`). Còn lại **chờ Olympia** quyết có export/đặt ABI ở biên không; Iris giữ nguyên, không bitcast/thunk |
+| `hash_map`/`hash_set` interop | Olympia (S2 chốt không hứa) | **Đã đo layout 0.7.0** (`hash_map` 48/8 `{keys,vals,states,cap,count,Arena}`, `hash_set` 40/8 `{keys,states,cap,count,Arena}` — `STD8-ABI.md` §2) nhưng vẫn **không hứa interop** với `std::unordered_*`; tên riêng giữ nguyên — quyết định chính sách thuộc Olympia |
 | Thread / mutex / TLS / atomic | Olympia §6.4 | Chưa có thiết kế đa luồng ⇒ mọi bố cục sẽ đổi ⇒ đo bây giờ là phí |
 | `weak` của `rc_ptr` (bố cục) | Dự án | **Bố cục** đo được; **đua thật** thì chưa có thread để thử |
 | Ngữ nghĩa `try`/`switch` trên `expected` | Dự án | Là **cú pháp ngôn ngữ**, không phải ABI |

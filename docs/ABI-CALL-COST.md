@@ -5,7 +5,8 @@
 > (nhánh `i1-review-findings`, `vyn 0.6.0`).
 
 > Tài liệu mẹ: [ABI-MAP.md](ABI-MAP.md). §1–§4 định nghĩa phép đo; §6 là **bảng nền đã đo**
-> (Protocol v0, chưa có Vyn); nhánh Vyn vẫn chưa dựng được (xem §5, §8).
+> (Protocol v0, chưa có Vyn); §10 là **kết quả Protocol v1 (M1)** trên Vyn 0.7.0 (scalar;
+> chưa kết luận "rẻ hơn" — xem §10.4).
 
 ## 0. Câu cần kiểm chứng
 
@@ -184,9 +185,9 @@ disassembly của `step_fn`.
 |---|---|
 | Định nghĩa metric, ma trận, giao thức | ✅ tài liệu này |
 | Protocol v0 (T0/T1/T5–T8) | ✅ `theory/call_cost.py`, kết quả §6 |
-| Protocol v1 (T2/T4) | 🚧 chờ G2/G4 |
+| Protocol v1 (T2/T4), scalar | 🟡 đo một phần trên Vyn 0.7.0 — `theory/call_cost_m1.py`, kết quả §10: Linux T2/T3/T4/T3c/T5c; Windows T4/T3c/T5; T2/T3 Windows bị chặn bởi A1/A2; `Pair` 16 B chưa đo |
 | Protocol v2 (T1/T3 ảo) | 🚧 chờ L2 |
-| Protocol v0 trên Linux | ⬜ chưa chạy — xem §9 |
+| Protocol v0 trên Linux | ⬜ chưa chạy — xem §9 (M1 có T5c proxy, không thay T5) |
 
 ## 9. Linux: phép đo có đổi kết luận không?
 
@@ -215,3 +216,114 @@ hai mục:
 Điểm đáng chú ý cho tuyên bố "rẻ hơn Rust/Zig": trên Linux, bản thân C++ **cũng** không có
 shim — shim `extern "C"` của T5/T6 là *do người viết binding thêm vào*, không do ABI. Đó
 là lý do §6 kết luận chi phí nằm ở **shim**, và kết luận đó **không** phụ thuộc ABI nền.
+
+## 10. Kết quả Protocol v1 (M1) — Vyn 0.7.0, scalar
+
+Chạy `python theory/call_cost_m1.py --platform both --runs 31 --out results_m1.json` ngày
+2026-12-24: 31 mẫu hợp lệ mỗi treatment sau khi bỏ 5 lần đầu, xen kẽ A/B/B/A, mỗi lần một tiến
+trình, ghim nhân, warmup 300 000 lời gọi, `rdtsc`+`lfence`, trừ vòng rỗng. Mọi treatment chạy
+được đều có checksum 65537, **0** mẫu sai checksum, `step_fn` có đúng **1** `call`, **0**
+`memcpy`. Dữ liệu: [results_m1.json](../results_m1.json) + `results_m1.jsonl` (một dòng mỗi lần
+đo).
+
+**Môi trường.** Vyn `0.7.0 (106d8d24d9d1)` — stage 1 build từ nguồn 0.7.0 (SHA `AA9A7F75…`,
+`BOOTSTRAP PASS`); clang 21.1.6 biên dịch mọi object C/C++ (Windows: target mặc định MSVC;
+Linux: `--target=x86_64-unknown-linux-gnu`, không header libc); link + chạy Linux trong WSL
+Debian bằng `clang++ 21.1.8` (chỉ là trình liên kết) + `g++ 12.2.0` + glibc 2.36; Windows link
+bằng `clang++ 21.1.6`; Rust 1.97.1 (chỉ Windows, T5). Máy `LAPTOP-LOB4EM4L`, Intel64 Family 6
+Model 154 Stepping 4; TSC đo tại chỗ ~2.496 GHz (Linux `taskset -c 0`; Windows
+`SetProcessAffinityMask(1)`).
+
+**Caveat cờ tối ưu của Vyn.** Vyn 0.7.0 không có cờ `-O` và không có thuộc tính `noinline`.
+Object Vyn được phát ở codegen level 2 (Default), **không có IR optimizer passes**
+(`selfhost/codegen/codegen.vyn:614`, chỉ đọc), nên code Vyn sinh không tương đương `-O2`. Hàm
+đích nằm ở TU khác, không LTO, nên không inline qua biên — nhưng disasm dưới đây cho thấy lệnh
+thừa của codegen Vyn. Phải ghi caveat này mọi khi trích số.
+
+### 10.1 Linux (đơn vị: chu kỳ TSC/lời gọi)
+
+`N1 trung vị ± MAD` và `Nk/T0 (paired)` là trung vị 31 mẫu; `paired` = tỉ số
+`Nk(treatment)/Nk(T0)` theo từng cặp cùng số lần chạy, CI 95% bootstrap trung vị.
+
+| Mã | Đường | N1 min | N1 trung vị ± MAD | Nk min | Nk trung vị | Nk/T0 (paired) trung vị [CI95] |
+|---|---|---|---|---|---|---|
+| T0 | C++ → C++ | 2.142 | 2.144 ± 0.001 | 2.099 | 2.166 | — |
+| T2 | Vyn → C++ | 2.083 | 2.144 ± 0.006 | 2.129 | 2.191 | 1.014 [0.986, 1.017] |
+| T3 | C++ → Vyn | 2.085 | 2.145 ± 0.002 | 2.131 | 2.192 | 1.013 [1.010, 1.015] |
+| T4 | Vyn → C (`extern "C"`) | 2.143 | 2.144 ± 0.001 | 2.189 | 2.197 | 1.015 [1.010, 1.044] |
+| T3c | C++ → Vyn (`extern "C"`) | 2.144 | 2.239 ± 0.094 | 2.125 | 2.187 | 1.013 [1.010, 1.042] |
+| T5c | C++ → shim → C++ (proxy) | 2.143 | 2.145 ± 0.002 | 2.167 | 2.172 | 1.006 [1.002, 1.032] |
+
+- Tổng thời gian ~0.859 ns/lời gọi (trung vị N1, TSC 2.496 GHz).
+- **Disasm T2** (`step_fn`, object Vyn): `pushq %rax; movq %rdi,(%rsp); movq (%rsp),%rdi;
+  movl $1,%esi; callq _Z6cppaddll; xorq $0x5a5a5a5a,%rax; popq %rcx; retq` — 1 `call`, tham số
+  vẫn ở `%rdi`/`%rsi`, không `memcpy`, nhưng có **spill + reload** `x` qua stack (2 lệnh thừa
+  so T0: `pushq %rax; movl $1,%esi; callq; xorq; popq %rcx; retq`).
+- **Disasm T3** (đích do Vyn sinh, `_Z6cppaddll` ở `T3_vyn_tgt.o`): `movq %rdi,-0x8(%rsp);
+  movq %rsi,-0x10(%rsp); movq -0x8(%rsp),%rax; addq -0x10(%rsp),%rax; retq` — spill cả hai
+  tham số vào red zone rồi nạp lại (clang chỉ `leaq (%rdi,%rsi),%rax; retq`).
+- **T3c** (đích Vyn `extern "C"`): cùng kiểu spill red zone. **T5c**: shim là `jmp` (1 đích
+  nhảy, không inline).
+
+### 10.2 Windows
+
+| Mã | Đường | N1 min | N1 trung vị ± MAD | Nk min | Nk trung vị | Nk/T0 (paired) trung vị [CI95] |
+|---|---|---|---|---|---|---|
+| T0 | C++ → C++ | 1.924 | 2.084 ± 0.109 | 1.943 | 2.108 | — |
+| T4 | Vyn → C (`extern "C"`) | 1.924 | 2.144 ± 0.116 | 1.944 | 2.162 | 1.028 [0.998, 1.063] |
+| T3c | C++ → Vyn (`extern "C"`) | 1.875 | 2.152 ± 0.068 | 1.917 | 2.190 | 1.061 [0.955, 1.090] |
+| T5 | Rust → shim → C++ | 1.975 | 2.144 ± 0.116 | 1.901 | 2.174 | 1.036 [0.974, 1.065] |
+| T2, T3 | Vyn ↔ C++ (symbol C++) | — | — | — | — | **bị chặn**: link fail (A1/A2) |
+
+- **T2/T3 chưa link được trên Windows**: Vyn sinh `?cppadd@@Y_J_J_J@Z`, clang/MSVC cần
+  `?cppadd@@YA_J_J0@Z` (thiếu `A` sau `Y`, tham số thứ hai cùng kiểu `_J` phải là `0`; A1/A2
+  chưa sửa). Đây là cùng lỗi đã ghi ở [ABI-SYMBOLS.md](ABI-SYMBOLS.md) §3 B2, đo lại trên 0.7.0.
+- **Disasm T2** không có (không build); **T4** (`step_fn` Vyn): `subq $0x28,%rsp; movq %rcx,
+  0x20(%rsp); movq 0x20(%rsp),%rcx; movl $1,%edx; callq; xorq; addq $0x28,%rsp; retq` — 1
+  `call`, tham số `%rcx`/`%rdx`, không `memcpy`, có spill/reload `x`.
+- **T3c** (đích Vyn `cadd`): `subq $0x10,%rsp; movq %rcx,0x8(%rsp); movq %rdx,(%rsp);
+  movq 0x8(%rsp),%rax; addq (%rsp),%rax; addq $0x10,%rsp; retq` — spill cả hai tham số.
+- **T5**: Rust `step_fn` đúng 1 `call`, shim `jmp`; T5 không tái hiện khoảng +1.9 chu kỳ của
+  bảng §6 (xem caveat sàn đo dưới đây).
+
+### 10.3 Đối chiếu tiêu chí nghiệm thu §4
+
+| Tiêu chí | Linux | Windows | Kết luận |
+|---|---|---|---|
+| **A1** `T2(N1) ≤ T0(N1)+1.0` | T2 2.144 vs T0 2.144 (min 2.083 vs 2.142) → **đạt** | T2 **không link** | đạt trên Linux; Windows chưa kiểm |
+| **A2** `chain_ratio(T2) ≤ chain_ratio(T5)`, CI không giao | **không có T5** (WSL thiếu rustc/zig; T5c chỉ là proxy, 1.006 [1.002, 1.032] giao với T2 1.014 [0.986, 1.017]) | T2 **không link**; T5 1.036 [0.974, 1.065] phủ 1.0 | **không phân biệt được** |
+| **A3** 1 `call`/lời gọi, không `memcpy`, tham số thanh ghi | T2 đúng 1 `call`, không `memcpy`, `%rdi/%rsi` — **nhưng** có spill/reload `x`; T3 đích Vyn spill red zone; **`Pair` 16 B chưa đo** | T4/T3c/T5: 1 `call`, không `memcpy`, tham số thanh ghi; T2/T3 không có disasm | đạt phần scalar; lệnh thừa Vyn + `Pair` còn nợ |
+| **A4** mọi nợ L0/L1/L2 đã đóng | L0/L1/L2 **chưa** (`abi_fixtures.py` 0/30, Linux A6 chưa, L2 chờ A7) | A1/A2 chưa | **chưa đạt** — số chỉ là "Vyn scalar qua symbol C++/`extern "C"`" |
+
+### 10.4 Kết luận được phép — và điều không
+
+1. **Linux, scalar `int64 add(int64, int64)`:** Vyn→C++ qua symbol C++ thật (T2) **link, chạy
+   đúng 31/31**, N1 trung vị bằng T0, Nk paired 1.014×T0 (chênh ~0.03 chu kỳ/lời gọi). Không có
+   bằng chứng chi phí gọi cao hơn T0; nhưng chênh lệch **nằm trong nhiễu/sàn đo** (xem dưới).
+2. **Windows:** chỉ đo được T4/T3c/T5; cả ba có paired trung vị 1.028/1.061/1.036 với CI 95% đều
+   **phủ 1.0** → không phân biệt được với T0. T2/T3 (Vyn ↔ C++ symbol C++) bị chặn ở link
+   (mangling Win64 A1/A2).
+3. **A2 và A4 chưa đạt ⇒ không được nói "Vyn rẻ hơn Rust/Zig".** Câu trả lời đúng hôm nay là
+   **"không phân biệt được"** (A2), không phải "rẻ hơn", và mọi con số Vyn ở đây chỉ là scalar
+   (chưa có `Pair` by-value, chưa có L2/gọi ảo).
+4. **Sàn đo:** với disasm 1 `call` + `lea` + `xor`, chuỗi phụ thuộc dữ liệu chỉ còn `lea` (1
+   chu kỳ) + `xor` (1 chu kỳ) ≈ 2 chu kỳ; `call`/`ret` cố định, được dự đoán nên bị CPU che.
+   Mọi treatment đều chạm ~1.9–2.1 tick TSC (TSC 2.496 GHz có thể thấp hơn xung lõi). Vì thế
+   phép đo không phân giải nổi khác biệt dưới ~0.1 chu kỳ, và cũng không tái hiện được +1.9
+   của bảng §6: chạy lại `theory/call_cost.py` (M0, 3 mẫu) hôm nay cho T0 min 2.911 / T5 min
+   2.206. **Không trộn số tuyệt đối giữa §6 và §10** (khác phiên/máy trạng thái); hai lần chạy
+   M1 đầy đủ liên tiếp cũng đã lệch nhau (T3 Linux paired 1.013–1.040; T0 min 2.03 ↔ 2.14).
+5. Muốn A2/A3/A4 thật sự đóng: A1+A2 (Windows) + A6 (Linux) + `Pair` 16 B + T5 trên Linux (cần
+   rustc/zig trong WSL) + L2 (gọi ảo). Ngoài ra, nếu metric Nk vẫn chạm sàn `lea`+`xor`, cần
+   một treatment có chuỗi phụ thuộc dài hơn đủ để lộ chi phí call (ví dụ `Pair`/giá trị lớn hơn
+   hoặc xen kẽ phép toán) — ghi cho Protocol v2, chưa đổi giao thức ở đây.
+
+### 10.5 Tái lập
+
+```powershell
+$env:IRIS_VYN = <stage1 0.7.0>
+python theory/call_cost_m1.py --platform both --runs 31 --out results_m1.json
+```
+
+`--keep <dir>` giữ artefact `.o`/`.exe` để xem disasm; JSON kèm version, host, flags, tham số
+vòng lặp, thống kê, `paired_chain_ratio`, disasm `step_fn` + hàm đích + shim.

@@ -66,10 +66,14 @@ python verify.py --fast     # bỏ stl_parity
 | `zti_deep` | **P3**: typeinfo cho **cây kế thừa sâu** — `sizeof(_ZTI)` = 16 B (không base) / **24 B ở 1, 3 và 5 tầng** / 56 B (đa kế thừa) / 40 B (base ảo); `dynamic_cast` đúng 2 chiều và trả **null** khi sai | `theory/p3_zti_deep.py` | **bốn** lỗi: hàm ảo thiếu thân; `all()` trên **danh sách rỗng** ⇒ 3 khẳng định ĐẠT với **0/0**; `static_cast` sai; patch script lỗi cú pháp |
 | `wide_types` | **§5**: `unique_ptr<T[]>` **không** thêm byte (4/4 môi trường); `wchar_t` **2 B MSVC** / **4 B Itanium** ở cả x86 và x64; mã mangling thật `w`/`Ds`/`Di`/`Du`, `char8_t` (`Du`) **khác** `unsigned char` (`h`) | `theory/s5_wide_types.py` | **bốn** lỗi ghép khóa (dict lồng vs phẳng ⇒ 4 HỎNG oan); và một **khẳng định sai của tôi** in đậm **trước khi đo** (`char8_t` "trùng mã") |
 
-Ngoài bốn mươi lăm khẳng định, `verify.py` in thêm **hai** dòng **INFO** cho tiến độ Vyn
-(`abi_fixtures.py` và `vyn_lifetime_probe.py`). Hai dòng này *không* chặn: chúng đo Vyn hôm nay,
-không phải tuyên bố của tài liệu. Hôm nay dòng `vyn` ghi `0/30` vì G1/G2/G4 chưa đóng, và dòng
-`life` ghi `5/5 lỗ hổng còn` (khớp `stdlib/NONTRIVIAL-ELEM-ABI.md` §2.2).
+Ngoài bốn mươi lăm khẳng định, `verify.py` in thêm **năm** dòng **INFO** cho tiến độ Vyn
+(`abi_fixtures.py`, `vyn_lifetime_probe.py`, và ba cổng Linux `abi_fixtures_linux.py`,
+`abi_crosslink_linux.py`, `abi_l2_linux.py`). Năm dòng này *không* chặn: chúng đo Vyn hôm nay,
+không phải tuyên bố của tài liệu. Hôm nay dòng `vyn` ghi `0/30` vì G1/G2/G4 chưa đóng, dòng
+`life` ghi `5/5 lỗ hổng còn` (khớp `stdlib/NONTRIVIAL-ELEM-ABI.md` §2.2), dòng `linux_vyn` ghi
+`0/30` (symbol Itanium 30/30, IR 0/30 — A6 chưa), dòng `linux_xlink` ghi `28/30` (chỉ `U24`
+hỏng) và dòng `linux_l2` ghi `20/21` (fixture L2 thật — SAI `dtor_base`, L-F4). Thiếu Vyn hoặc
+WSL thì ba dòng Linux ghi `bo qua` và vẫn tính là đạt, không phải khẳng định sai.
 
 ## 3. Điều `verify.py` **không** chứng minh
 
@@ -81,8 +85,9 @@ Ghi rõ để không ai trích dẫn quá mức:
    sau khi L1 chạy (G1+G2+G4 xong). Protocol v0 hiện chỉ có nhánh C++/Rust/Zig.
 3. **Không** chứng minh Vyn link được với C++ **trên Linux**. Bốn khẳng định Linux
    (`linux_std`, `linux_golden`, `linux_mangle`, `linux_doc`) đo **phía C++/Itanium và bảng
-   tài liệu**; không cái nào link một module Vyn với C++ — đó là `theory/abi_fixtures.py`, hôm
-   nay `0/30`. Nên "Linux xanh" nghĩa là *luật đã đo đúng*, **không** phải *Vyn đã đúng*.
+   tài liệu**; không cái nào link một module Vyn với C++. Ba dòng INFO `linux_vyn`,
+   `linux_xlink` và `linux_l2` đo phía Vyn trên Linux (lần lượt `0/30`, `28/30`, `20/21` hôm nay)
+   nhưng **không chặn**: "Linux xanh" nghĩa là *luật đã đo đúng*, **không** phải *Vyn đã đúng*.
    `linux_std` cũng chỉ đo **bố cục**, không chứng minh thunk S11 chạy được.
    **libc++: NAY ĐÃ ĐO** ([LIBCXX-LAYOUT.md](LIBCXX-LAYOUT.md), `libcxx_layout`) — `libc++-dev` có trong apt Debian; chỉ **macOS** vẫn ngoài phạm vi. Máy không có WSL/Linux thì `linux_*` in `bo qua` và vẫn
    tính là đạt (như `toolchain`), vì thiếu Linux không phải lỗi tài liệu.

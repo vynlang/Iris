@@ -1,5 +1,23 @@
 # Bố cục & ABI của quyền sở hữu: `unique_ptr<T>`, `unique_ptr<T, D>`, `rc_ptr<T>`
 
+> ## ⚠️ Trạng thái 0.7.0 — đọc trước
+>
+> **Vyn 0.7.0 đã có `unique_ptr<T>`** (trường `raw_`: `{ptr@0}`, **8 B / 8**, Win64 = Linux — đo
+> bằng `theory/std8_layout.py`, 123/123; `STD8-ABI.md` §2). Nhưng:
+>
+> - **Chỉ layout khớp** `std::unique_ptr<T>` (8 B, con trỏ @0). **Không by-value object**:
+>   `std::unique_ptr<T>` là kiểu **nontrivial** nên C++ truyền bằng **con trỏ ẩn** (`%rcx` Win64 /
+>   `%rdi` Linux) và trả bằng **`sret`** (`%rcx`/`%rdi`) — đo asm `ref3.cpp`; Vyn truyền **raw
+>   ptr** (`%rcx`/`%rdi`) và trả **`%rax`** (`make_uptr`) — **lệch ở chiều trả về** (và bản chất
+>   tham số khác: C++ là tham chiếu ẩn tới object, Vyn là giá trị con trỏ).
+> - Vì vậy: tên `unique_ptr` giữ nguyên, **tên không còn là lời hứa bitcast đầy đủ** — chỉ hứa
+>   layout/con trỏ. Qua biên theo giá trị cần thunk (hoặc chỉ dùng con trỏ thô / `T*`).
+> - Nguồn chân lý hiện tại: [STD8-ABI.md](STD8-ABI.md) §0/§4/§5,
+>   [FINDINGS-v0.7.0.md](FINDINGS-v0.7.0.md). Các bảng `std::unique_ptr<T,D>`/`rc_ptr`/`arc_ptr`
+>   dưới đây vẫn là đề xuất (chưa có trong `std/` 0.7.0, trừ `unique_ptr<T>`).
+> - `ownership_parity.py` (47 kiểm) đo **C++**; không chạy lại phần Vyn 0.7.0 — số Vyn ở
+>   `std8_layout.py`.
+
 > `arc_ptr<T>` (đếm nguyên tử) **chưa** thuộc hợp đồng — xem §3.4.
 
 > **Nguyên tắc** (như `STRING-VEC-ABI.md`): đây là kiểu **của Vyn**, ABI riêng, tên symbol
@@ -35,9 +53,12 @@ Vyn dùng lại tên kiểu của STL ở đúng chỗ nó **thay thế được
 
 | Nguyên tắc | Hệ quả |
 |---|---|
-| Mượn tên STL ⇔ bitcast đã **đo** được | `unique_ptr<T>`, `unique_ptr<T, D>` |
+| Mượn tên STL ⇔ bitcast đã **đo** được | `unique_ptr<T>`, `unique_ptr<T, D>` (**ghi chú 0.7.0:** `unique_ptr<T>` chỉ khớp **layout** 8 B, không by-value object — xem banner) |
 | Bố cục khác STL ⇒ **tên riêng của Vyn** | `rc_ptr<T>`, `arc_ptr<T>` — và vì tên khác, không ai bitcast nhầm |
 | Không có kiểu STL tương ứng ⇒ tên riêng | `rc_ptr<T>` (đếm không nguyên tử) không có kiểu STL nào để mượn |
+
+> **0.7.0 chốt:** giữ tên hiện có; tên **không hứa bitcast**. `unique_ptr<T>` giữ tên nhưng chỉ
+> hứa hình dạng 8 B `{ptr}`, không hứa truyền/nhận object by value như `std::unique_ptr<T>`.
 
 Vyn **không** có `Box`, `Rc`, `Arc` — đó là tên Rust. `rc_ptr`/`arc_ptr` là tên **của Vyn**, viết
 snake_case + `_ptr` cho đồng dạng với `unique_ptr`, và **không** hứa bố cục giống `Rc`/`Arc` của
@@ -58,7 +79,7 @@ cần O5 dài dòng.
 
 | Mã | Quyết định | Lý do (đo được) |
 |---|---|---|
-| **O1** | `unique_ptr<T>` = **1 từ**, chỉ con trỏ; null = rỗng | cùng bit với `std::unique_ptr<T>`: 8 B (x64) / 4 B (x86), con trỏ ở offset 0 |
+| **O1** | `unique_ptr<T>` = **1 từ**, chỉ con trỏ; null = rỗng | cùng **layout** với `std::unique_ptr<T>`: 8 B (x64) / 4 B (x86), con trỏ ở offset 0. **0.7.0:** chỉ layout khớp; **không** by-value (C++ nontrivial → con trỏ ẩn/sret; Vyn raw ptr `%rcx`/`%rdi`, trả `%rax`) |
 | **O2** | `unique_ptr<T, D>` = **2 từ** `{deleter, ptr}` — deleter **trước** | MSVC đặt deleter ở word 0 (đo), `sizeof` 16/8 B |
 | **O3** | Vyn **không bao giờ** để RAII của mình giải phóng bộ nhớ C++ cấp | RAII của Vyn giải phóng bằng `__vyn_free`→`free`, không phải `operator delete`; và Vyn không có drop glue để gọi dtor của kiểu khác (§1) |
 | **O4** | `rc_ptr<T>` = 2 từ `{ptr, control}`; control block **một khối** với object | như `make_shared`: 1 lần cấp phát thay vì 2 |
@@ -141,6 +162,13 @@ interop khi `D` là con trỏ hàm**; mọi `D` khác là "chỉ dùng trong Vyn
 
 ### 2.2 Chuyển nhượng bằng bitcast — chạy thật
 
+> **Lưu ý 0.7.0:** probe này truyền `struct Ptr1 { C* p; }` **bằng tham chiếu** rồi bitcast sang
+> `std::unique_ptr<C>&` phía trong thân hàm C++ — nó **không** chứng minh `std::unique_ptr` truyền
+> **by value** khớp Vyn. Đo asm `ref3.cpp` (2026-12-25): `take_up(std::unique_ptr<int>)` của C++
+> nhận **con trỏ ẩn** `%rcx`/`%rdi`, `make_up` trả bằng `sret` `%rcx`/`%rdi`; Vyn `take_uptr`
+> nhận raw ptr `%rcx`/`%rdi`, `make_uptr` trả `%rax`. Kết quả dưới đây vẫn đúng cho **tham
+> chiếu** tới một khối 8 B.
+
 Probe `adopt`: cấp `C* raw = new C{7}` phía C++, đóng gói vào `struct Ptr1 { C* p; }` (tên
 probe, không phải tên kiểu Vyn), bitcast sang `std::unique_ptr<C>&`, rồi `reset()`:
 
@@ -197,7 +225,7 @@ O9: Vyn phải cấp bằng aligned new tường minh, không dựa vào `new`.
 
 | Kiểu Vyn | Bố cục | Bit-tương thích với | Ghi chú |
 |---|---|---|---|
-| `unique_ptr<T>` | 1 từ: `ptr` | `std::unique_ptr<T>` — **có** (đo, cả hai nền) | sở hữu duy nhất, cấp bằng `operator new` của target |
+| `unique_ptr<T>` | 1 từ: `ptr` (`raw_` @0, 8 B) | `std::unique_ptr<T>` — **chỉ layout** (đo 0.7.0, cả hai nền); **không** by-value (C++ con trỏ ẩn/`sret`, Vyn raw ptr/`%rax`) | sở hữu duy nhất; đường cấp/giải phóng (`operator new`/`delete` hay `Arena`) chưa đo trong đợt này |
 | `unique_ptr<T, D>` | 2 từ: `{deleter, ptr}` | `std::unique_ptr<T, D>` khi `D` là con trỏ hàm | **chỉ ở biên**; deleter đứng trước (O2) |
 | `rc_ptr<T>` | 2 từ: `{ptr, control}` | — không có kiểu STL tương ứng | đếm **không** nguyên tử; nội bộ, **không** ra biên thread |
 
@@ -382,9 +410,10 @@ Kết quả hôm nay:
 
     47/47 kiem tra dat
 
-Điều script **không** chứng minh: rằng Vyn đã hiện thực đúng các quy tắc này — hôm nay Vyn chưa
-có `unique_ptr`/`rc_ptr` nào, và `arc_ptr` chưa nằm trong hợp đồng (§3.4). Đây là **đặc tả**,
-không phải báo cáo hiện trạng.
+Điều script **không** chứng minh: rằng Vyn đã hiện thực đúng các quy tắc này. **Cập nhật
+0.7.0:** Vyn đã có `unique_ptr<T>` (`raw_`, 8 B) — đo bằng `theory/std8_layout.py`; `rc_ptr`/
+`unique_ptr<T,D>` chưa có trong `std/` 0.7.0; `arc_ptr` chưa nằm trong hợp đồng (§3.4). Phần lớn
+trang này vẫn là **đặc tả đề xuất**, không phải báo cáo hiện trạng.
 
 ## 10. Tái lập
 

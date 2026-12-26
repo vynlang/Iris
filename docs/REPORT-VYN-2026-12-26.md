@@ -112,13 +112,16 @@ Môi trường: Win64 + Linux x64 (`--platform linux-x64`), clang++ 21.1.6, g++ 
 
 - **Gói 0.7.0 (đối chiếu):** commit `78c1468` (2026-12-25) trên `main` = `origin/main`
   (https://github.com/vynlang/Iris/commit/78c1468). Không tệp nào của gói đổi sau commit đó.
-- **Checksum SHA-256 (tệp trong `D:\project\vyn-iris`, LF trong git):**
+- **Checksum SHA-256 của nội dung blob trong git** (`git show 78c1468:<tệp>`, mọi tệp LF — 0 CRLF):
+  dùng để đối chiếu bất kể CRLF/LF khi checkout. Trong working tree Windows (`core.autocrlf=true`),
+  hai tệp cũ `docs/FOR-DEV-TEAM.md` và `theory/doc_for_dev.py` đang ở dạng CRLF nên hash tệp
+  trực tiếp khác; hãy chuẩn hoá CRLF→LF trước (hoặc dùng `git show 78c1468:<tệp>`).
 
 | Tệp | SHA-256 |
 |---|---|
 | `docs/stdlib/FINDINGS-v0.7.0.md` | `4359fcc785fba3bfa5f3dd6e6fcfaa890492297e78d186bc8d5af6451e9c6718` |
 | `docs/stdlib/STD8-ABI.md` | `332afc5b4daea228a345153caa46e0101a3e96d4a2b10a79876a29720f84bf48` |
-| `docs/FOR-DEV-TEAM.md` | `dd7365a3e76a849f35c5f352975ac73e9562073df77705a41c1fbace31dc841b` |
+| `docs/FOR-DEV-TEAM.md` | `1acf4d19c0dcbf7efc710db2890961912c425e398f8d31556bcdedea4385945f` |
 | `docs/linux/FINDINGS-v0.7.0.md` | `03d16c2616aa78888cb7476d3b07d71951adf30081aeb668873356e0241965a7` |
 | `docs/REPLY-VYN-2026-12-25.md` | `06be96a0134f972431d37ef5fdda6cd18b67dd7b86cafc6a1493425cc5124b54` |
 | `theory/std8_layout.py` | `bbbbd5ec50d94aad6e3c3b3c5bd9d917afb8713a2e4b425c8172566a00b1d157` |
@@ -126,8 +129,9 @@ Môi trường: Win64 + Linux x64 (`--platform linux-x64`), clang++ 21.1.6, g++ 
 | `theory/abi_fixtures_linux.py` | `b30b629129c10029f1e56e8212443dd37ad7eb4ec59eb8aabc239bade914fd1a` |
 | `theory/abi_crosslink_linux.py` | `9e4cbdea8e3bfe6744eba467e5c92288a7bda433f43b178de5b2df5d0ba13e72` |
 | `theory/abi_l2_linux.py` | `6294c9bdd2272c8bace6daf00042c4330ffe39a70dfb24dce1a60b82106e6872` |
-| `theory/doc_for_dev.py` | `5018f9fa29c8d09e496d30840efac38c98f590b1a360a5f7bb40c91fd7fbaef0` |
+| `theory/doc_for_dev.py` | `98958996d30635f1710b45698a9c0f44ce63861555b65751e1fe4e827dcb998a` |
 
 - Báo cáo này (`docs/REPORT-VYN-2026-12-26.md`) nằm trong commit kế tiếp trên `main` sau
   `78c1468`; khi gửi, Iris kèm hash commit đó trong tin nhắn.
-- Cách đối chiếu nhanh: `git show 78c1468:<tệp>` hoặc `Get-FileHash -Algorithm SHA256 <tệp>`.
+- Cách đối chiếu nhanh: `git show 78c1468:<tệp> | sha256sum` (Git Bash/WSL) — hoặc
+  `Get-FileHash -Algorithm SHA256 <tệp>` sau khi chuẩn hoá CRLF→LF nếu working tree là CRLF.

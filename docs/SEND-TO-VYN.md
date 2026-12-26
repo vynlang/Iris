@@ -1,11 +1,11 @@
 # Danh mục gửi đội Vyn — đợt `std/` 0.7.0
 
-> **Ngày:** 2026-12-25 · **Kho gốc:** `D:\project\vyn-iris\` (mọi đường dẫn dưới đây tính từ gốc này)
+> **Ngày:** 2026-12-25 · **Cập nhật:** 2026-12-26 (báo cáo bàn giao cuối `docs/REPORT-VYN-2026-12-26.md`) · **Kho gốc:** `D:\project\vyn-iris\` (mọi đường dẫn dưới đây tính từ gốc này)
 > **Vyn đích:** tag `0.7.0` (`3cb3c78`), đo bằng stage 1 `vyn 0.7.0 (106d8d24d9d1)`
 > **Nguyên tắc:** Iris chỉ đọc IR/asm của Vyn, **không sửa mã Vyn**. Không có khẳng định nào dưới
 > đây thiếu lệnh đo lại hoặc `file:dòng`.
 
-## 1. Gửi ngay — bộ đề xuất 0.7.0 (5 tệp)
+## 1. Gửi ngay — bộ đề xuất 0.7.0 (7 tệp)
 
 | # | Đường dẫn | Nội dung | Vì sao gửi | Kiểm |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@
 | 4 | `docs/linux/FINDINGS-v0.7.0.md` | L-F1…L-F4 (Linux x86_64: A6 thiếu `byval`/`sret`, `U24` hỏng thật, `int64`→`l`, `~DB` không gọi `~DA`) + cross-ref S-F1/S-F2 | Bối cảnh Linux; L-F1/A6 là **gốc chung** của by-value với S-F1 | 3 cổng Linux (28/30, 20/21) |
 | 5 | `theory/std8_layout.py` | Script tái lập 123 phép đo (2 nền, không cần WSL; phần C++ đối chứng chạy riêng); cờ `--expect bug` (mặc định) / `--expect fixed` (kỳ vọng đã-sửa S-F1) | Để đội đo lại sau khi sửa | **123/123** (bug); 117/123 (fixed trên 0.7.0) |
 | 6 | `docs/REPLY-VYN-2026-12-25.md` | Trả lời 3 điểm đội Vyn: fixture tối giản + lệnh cho S-F1/S-F2/L-F1/L-F2/L-F4; chuỗi D0/D2/base dtor + IR/asm L-F4; chốt L-F3 giữ `l`/`m`; cờ `--expect fixed` | **Gửi kèm** (trả lời ngày 2026-12-25) | số trong đó tái lập được bằng các lệnh đi kèm |
+| 7 | `docs/REPORT-VYN-2026-12-26.md` | **Báo cáo bàn giao cuối**: kết quả 5 cổng, trạng thái từng finding (S-F1, S-F2, L-F1/L-F2, L-F3, L-F4, S11, `rt.__vyn_file`, interop `hash_map`/`hash_set`), giới hạn đã biết, mục "để sau", commit + sha256 gói | **Gửi chốt bàn giao** trước khi Vyn chạy 0.7.1 | số đo lại 2026-12-26 khớp bảng §7; checksum §7 của báo cáo |
 
 ## 2. Tài liệu cũ đã sửa cho khớp 0.7.0 (gửi kèm khi đội cần đối chiếu)
 
@@ -70,6 +71,7 @@ docs/FOR-DEV-TEAM.md
 docs/linux/FINDINGS-v0.7.0.md
 theory/std8_layout.py
 docs/REPLY-VYN-2026-12-25.md
+docs/REPORT-VYN-2026-12-26.md
 ```
 
 Kèm khi gửi (tài liệu cũ đã sửa):
@@ -83,7 +85,7 @@ docs/DESIGN-BACKLOG.md
 docs/UNWRITTEN.md
 ```
 
-## 7. Trạng thái kiểm trước khi gửi (2026-12-25)
+## 7. Trạng thái kiểm trước khi gửi (2026-12-25; đo lại 2026-12-26 cho báo cáo bàn giao cuối)
 
 | Kiểm | Kết quả |
 |---|---|
@@ -91,7 +93,8 @@ docs/UNWRITTEN.md
 | `python theory/std8_layout.py --expect fixed` | **117/123**, exit 1 — đỏ đúng 6 dòng `sf1:*` (`s_only`, `s_a`, `pre_arena` × 2 nền), chờ Vyn sửa S-F1 |
 | `python theory/doc_for_dev.py` | **3/3**, exit 0 |
 | `python verify.py` | **43/45** (0 FAIL, 5 INFO; 45 khẳng định chặn giữ nguyên) |
-| Git | đã **commit & push** lên `main` (commit chứa các tệp này + thư trả lời); gửi đội Vyn bằng đường dẫn tới commit hoặc các tệp trong §6 |
+| Git | gói 0.7.0 = commit `78c1468` trên `main` (`origin/main`, đã push 2026-12-25); báo cáo bàn giao cuối `docs/REPORT-VYN-2026-12-26.md` ở commit kế tiếp (kèm sha256 trong báo cáo §7) |
+| 5 cổng (đo lại 2026-12-26, stage 1 0.7.0) | `std8_layout.py` 123/123; `--expect fixed` 117/123 (6 dòng `sf1:*` đỏ); `abi_fixtures.py` 0/30; `abi_fixtures_linux.py` 0/30 (symbol 30/30); `abi_crosslink_linux.py` 28/30; `abi_l2_linux.py` 20/21 |
 
 **Hai điều phải nói kèm khi gửi để không bị hiểu quá:**
 
